@@ -279,22 +279,56 @@ def interpret_vision_answer(answer: dict, model: str) -> dict:
     return result
 
 
+MAX_SIDE = 1024  # pixels; providers reject or slow down on large phone photos
+
+
+def prepare_image(image_bytes: bytes, mime: str) -> tuple[bytes, str]:
+    """Shrink to at most MAX_SIDE pixels and re-encode as JPEG. Falls back to the original."""
+    try:
+        from io import BytesIO
+
+        from PIL import Image, ImageOps
+
+        with Image.open(BytesIO(image_bytes)) as img:
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            img.thumbnail((MAX_SIDE, MAX_SIDE))
+            out = BytesIO()
+            img.save(out, format="JPEG", quality=85)
+            return out.getvalue(), "image/jpeg"
+    except Exception:
+        return image_bytes, mime
+
+
+def _describe_error(exc: Exception) -> str:
+    """Short, readable reason from a provider error, including the response body if any."""
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    body = ""
+    try:
+        body = (response.text or "") if response is not None else ""
+    except Exception:
+        body = ""
+    detail = " ".join(f"{type(exc).__name__} {status or ''} {body or exc}".split())
+    return detail[:300]
+
+
 def classify_with_vision_model(image_bytes: bytes, token: str, mime: str = "image/jpeg") -> dict:
     """Ask each configured vision model in turn; return the first usable answer."""
+    image_bytes, mime = prepare_image(image_bytes, mime)
     client = InferenceClient(provider="auto", api_key=token, timeout=25)
     data_url = f"data:{mime};base64,{base64.b64encode(image_bytes).decode()}"
     messages = [{"role": "user", "content": [
         {"type": "image_url", "image_url": {"url": data_url}},
         {"type": "text", "text": build_vision_prompt()},
     ]}]
-    last_error: Exception | None = None
+    errors = []
     for model in vision_models():
         try:
-            response = client.chat_completion(messages=messages, model=model, max_tokens=200, temperature=0)
+            response = client.chat_completion(messages=messages, model=model, max_tokens=300)
             return interpret_vision_answer(_parse_json(response.choices[0].message.content), model)
         except Exception as exc:  # try the next hosted model
-            last_error = exc
-    raise RuntimeError("No hosted vision model answered") from last_error
+            errors.append(f"{model}: {_describe_error(exc)}")
+    raise RuntimeError("No hosted vision model answered. " + " | ".join(errors))
 
 
 def analyse_photo(image_bytes: bytes, token: str, mime: str = "image/jpeg") -> dict:

@@ -100,6 +100,25 @@ class VisionModelTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             ir.analyse_photo(b"img", "token")
 
+    def test_error_message_names_every_model(self):
+        FakeClient.answers = {m: RuntimeError(f"bad request for {m}") for m in ir.DEFAULT_VISION_MODELS}
+        with self.assertRaises(RuntimeError) as ctx:
+            ir.analyse_photo(b"img", "token")
+        for model in ir.DEFAULT_VISION_MODELS:
+            self.assertIn(model, str(ctx.exception))
+
+    def test_large_photo_is_shrunk_to_jpeg(self):
+        from io import BytesIO
+        from PIL import Image
+        buf = BytesIO()
+        Image.new("RGB", (3000, 2000), (200, 30, 30)).save(buf, format="PNG")
+        data, mime = ir.prepare_image(buf.getvalue(), "image/png")
+        self.assertEqual(mime, "image/jpeg")
+        self.assertEqual(max(Image.open(BytesIO(data)).size), ir.MAX_SIDE)
+
+    def test_unreadable_photo_is_sent_unchanged(self):
+        self.assertEqual(ir.prepare_image(b"not an image", "image/png"), (b"not an image", "image/png"))
+
     def test_model_list_can_be_configured(self):
         os.environ["HF_VISION_MODELS"] = "org/a, org/b"
         self.addCleanup(os.environ.pop, "HF_VISION_MODELS", None)
