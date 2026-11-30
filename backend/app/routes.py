@@ -398,5 +398,5 @@ def image_classification(payload: ImageClassificationRequest):
         return analyse_photo(image_bytes, token, f"image/{match.group(1)}")
     except Exception as exc:
         reason = f"{type(exc).__name__}: {exc}" + (f" (last error: {type(exc.__cause__).__name__}: {exc.__cause__})" if exc.__cause__ else "")
-        logger.warning("Image recognition failed: %s", reason.replace(token, "[HF_TOKEN]")[:500])
+        logger.warning("Image recognition failed: %s", reason.replace(token, "[HF_TOKEN]")[:1500])
         raise HTTPException(status_code=502, detail="Image recognition is temporarily unavailable. You can still choose a category manually.") from exc
