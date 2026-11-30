@@ -31,15 +31,16 @@ CANDIDATE_LABELS = {
     "HVAC": "a photo of an air conditioner, heater, radiator, ventilation fan or air vent",
     "IT": "a photo of computers, monitors, printers, projectors, network cables or wifi routers",
     "Cleaning": "a photo of campus cleanliness problems such as overflowing trash, litter, dirty floors or spills",
-    "Safety": "a photo of a safety hazard such as broken glass, blocked emergency exits, damaged handrails or dangerous obstacles",
+    "Safety": "a photo of a safety hazard such as fire, smoke, flooding, storm damage, fallen trees, broken glass, blocked emergency exits, damaged handrails or dangerous obstacles",
     "Other": "a photo of something unrelated to campus maintenance, such as a person, a pet, food or a landscape",
 }
 
 # key -> (prompt, human label, risk points added to the safety score, default category)
 # Suggested severity per hazard (a triage suggestion, confirmed by staff on site).
-HAZARD_SEVERITY = {"fire_smoke": "High", "exposed_wiring": "High", "structural_crack": "Medium", "water_pooling": "Medium", "broken_glass": "Medium"}
+HAZARD_SEVERITY = {"fire_smoke": "High", "flooding": "High", "exposed_wiring": "High", "structural_crack": "Medium", "water_pooling": "Medium", "broken_glass": "Medium"}
 HAZARDS = {
     "fire_smoke": ("a photo of fire, flames or thick smoke inside or around a building", "Fire or smoke", 5, "Safety"),
+    "flooding": ("a photo of flooding, with deep or widespread water covering ground, roads, buildings or rooms", "Flooding", 5, "Safety"),
     "exposed_wiring": ("a photo of exposed or bare electrical wires hanging out of a wall, ceiling or socket", "Exposed electrical wiring", 5, "Electrical"),
     "water_pooling": ("a photo of a puddle of standing water pooling on an indoor floor", "Water pooling on the floor", 2, "Plumbing"),
     "structural_crack": ("a photo of a large crack running through a concrete wall, ceiling or floor", "Structural crack", 3, "Facility"),
@@ -268,7 +269,12 @@ def interpret_vision_answer(answer: dict, model: str) -> dict:
         "estimated_priority": ("High" if hazard and hazard["risk_points"] >= 5 else "Medium" if hazard else None),
     }
     if uncertain:
-        result["message"] = "The photo is not clear enough to identify the problem. Please add a short title and description."
+        unrelated = valid_category and category == "Other" and match in MATCH_WEIGHT
+        result["message"] = (
+            "This photo does not look like a campus facility problem. If something is wrong, please add a short title and description."
+            if unrelated else
+            "The photo is not clear enough to identify the problem. Please add a short title and description."
+        )
         return result
 
     seen = re.sub(r"\s+", " ", str(answer.get("seen") or "")).strip().rstrip(".")[:120]
