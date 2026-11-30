@@ -1,24 +1,73 @@
 from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Category = Literal["Facility", "Electrical", "Plumbing", "Cleaning", "Safety", "Other"]
+Category = Literal["Facility", "Electrical", "Plumbing", "HVAC", "IT", "Cleaning", "Safety", "Other"]
+HazardKey = Literal["exposed_wiring", "water_pooling", "structural_crack", "broken_glass"]
 Priority = Literal["Low", "Medium", "High"]
 Status = Literal["Submitted", "In Progress", "Resolved", "Closed"]
 StaffRole = Literal["admin", "staff"]
-Department = Literal["Electrical Maintenance", "Plumbing Maintenance", "Cleaning Services", "Campus Safety", "Facilities Maintenance", "Campus Administration"]
+Department = Literal["Electrical Maintenance", "Plumbing Maintenance", "Cleaning Services", "Campus Safety", "Facilities Maintenance", "HVAC Maintenance", "IT Infrastructure", "Campus Administration"]
+
+class ImageHazard(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    key: HazardKey
+    label: str = Field(max_length=80)
+    score: float = Field(ge=0, le=1)
+    risk_points: int = Field(default=0, ge=0, le=5)
+
+
+class ImageAnalysis(BaseModel):
+    """Result of /issues/image-classification, sent back with the report.
+
+    It is advisory: it can raise risk or suggest a category, and the reporter can
+    edit everything it suggests. It can never lower the keyword safety risk.
+    """
+    model_config = ConfigDict(extra="ignore")
+    category: Category
+    score: float = Field(ge=0, le=1)
+    category_scores: dict[Category, float] | None = None
+    hazard: ImageHazard | None = None
+    needs_more_info: bool = False
+    suggested_title: str | None = Field(default=None, max_length=120)
+    suggested_description: str | None = Field(default=None, max_length=600)
+    model: str | None = Field(default=None, max_length=120)
+
 
 class IssueCreate(BaseModel):
-    title: str = Field(min_length=3, max_length=120)
-    description: str = Field(min_length=5, max_length=3000)
+    # Title and description may be left empty when a photo is attached (image-only report).
+    title: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=3000)
     location: str = Field(min_length=2, max_length=180)
-    category: Category = "Other"
+    building: str | None = Field(default=None, max_length=80)
+    floor: str | None = Field(default=None, max_length=20)
+    room: str | None = Field(default=None, max_length=40)
+    equipment: str | None = Field(default=None, max_length=80)
+    # None or "Other" means "let INNOVEXA decide".
+    category: Category | None = None
     priority: Priority | None = None
     image_data: str | None = Field(default=None, max_length=2_800_000)
+    image_analysis: ImageAnalysis | None = None
+
+    @model_validator(mode="after")
+    def text_required_without_photo(self):
+        if not self.image_data:
+            if len((self.title or "").strip()) < 3:
+                raise ValueError("Enter a title of at least 3 characters, or attach a photo.")
+            if len((self.description or "").strip()) < 5:
+                raise ValueError("Enter a description of at least 5 characters, or attach a photo.")
+        return self
 class ImageClassificationRequest(BaseModel):
     image_data: str = Field(min_length=30, max_length=2_800_000)
 class IssueStatusUpdate(BaseModel):
     status: Status
+    # Optional work note saved with the update (for example, what was repaired).
+    resolution_note: str | None = Field(default=None, max_length=2000)
+class PriorityConfirm(BaseModel):
+    priority: Priority
+class DuplicateReview(BaseModel):
+    decision: Literal["duplicate", "not_duplicate"]
+    duplicate_of: int | None = Field(default=None, ge=1)
 class IssueAssignmentUpdate(BaseModel):
     staff_user_id: int | None = Field(default=None, ge=1)
 class StaffLogin(BaseModel):
@@ -36,6 +85,42 @@ class StaffUserCreate(BaseModel):
     password: str = Field(min_length=12, max_length=200)
     department: Department
     role: StaffRole = "staff"
+class ResponseTargetRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    priority: Priority
+    start_within_minutes: int
+    resolve_within_minutes: int
+    auto_escalate: bool
+    updated_at: datetime | None = None
+    updated_by: str | None = None
+class ResponseTargetUpdate(BaseModel):
+    priority: Priority
+    # 15 minutes to 30 days; resolving cannot be due before starting.
+    start_within_minutes: int = Field(ge=15, le=43200)
+    resolve_within_minutes: int = Field(ge=15, le=43200)
+    auto_escalate: bool
+    @model_validator(mode="after")
+    def resolve_after_start(self):
+        if self.resolve_within_minutes < self.start_within_minutes:
+            raise ValueError("The resolve target must be at least as long as the start target.")
+        return self
+class ResponseTargetsUpdate(BaseModel):
+    targets: list[ResponseTargetUpdate] = Field(min_length=1, max_length=3)
+class EscalationRead(BaseModel):
+    id: int
+    issue_id: int
+    kind: str
+    priority: str
+    target_minutes: int
+    reason: str
+    escalated_to: str
+    created_at: datetime
+    acknowledged_at: datetime | None = None
+    acknowledged_by: str | None = None
+    issue_title: str
+    issue_status: str
+    issue_department: str | None = None
+    issue_location: str | None = None
 class StaffUserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -69,6 +154,10 @@ class IssueRead(BaseModel):
     risk_level: str = "Low"
     risk_reasons: list[str] = Field(default_factory=list)
     tracking_code: str | None = None
+    building: str | None = None
+    equipment: str | None = None
+    resolution_note: str | None = None
+    ai_analysis: dict | None = None
     created_at: datetime
 class IssuePublicRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)

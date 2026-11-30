@@ -11,6 +11,9 @@ vi.mock("./api.js",()=>({
   getStaffIssues:vi.fn(),getStaffUsers:vi.fn(),createStaffUser:vi.fn(),
   assignIssue:vi.fn(),getIssueHistory:vi.fn(),
   changeStaffPassword:vi.fn(),setStaffActive:vi.fn(),resetStaffPassword:vi.fn(),
+  getResponseTimes:vi.fn(()=>Promise.resolve(null)),
+  reviewDuplicate:vi.fn(),
+  getResponseTargets:vi.fn(()=>Promise.resolve([])),updateResponseTargets:vi.fn(),getEscalations:vi.fn(()=>Promise.resolve([])),acknowledgeEscalation:vi.fn(),runEscalationCheck:vi.fn(),confirmPriority:vi.fn(),getPriorityModel:vi.fn(()=>Promise.resolve(null)),retrainPriorityModel:vi.fn(),
 }));
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 
@@ -33,7 +36,8 @@ describe("individual staff task centre",()=>{
     expect(await screen.findByText("Campus Technician")).toBeInTheDocument();
     expect(screen.getByRole("button",{name:"Start work"})).toBeEnabled();
     await user.click(screen.getByRole("button",{name:"Start work"}));
-    expect(onUpdate).toHaveBeenCalledWith(42,"In Progress","test-session-token");
+    // The 4th argument is the optional resolution note; starting work sends none.
+    expect(onUpdate).toHaveBeenCalledWith(42,"In Progress","test-session-token",undefined);
   });
 
   it("allows administrators to create staff and assign a department task",async()=>{
@@ -47,7 +51,9 @@ describe("individual staff task centre",()=>{
     await user.type(await screen.findByLabelText("Email"),"admin@campus.test");
     await user.type(screen.getByLabelText("Password"),"secure-admin-password");
     await user.click(screen.getByRole("button",{name:"Sign in"}));
-    expect(await screen.findByText("Create staff account")).toBeInTheDocument();
+    await user.click(await screen.findByRole("tab",{name:"Team"}));
+    expect(screen.getByText("Create staff account")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab",{name:"Tasks"}));
     const assignment=screen.getByLabelText("Assign to");
     await user.selectOptions(assignment,"7");
     expect(api.assignIssue).toHaveBeenCalledWith(42,7,"test-session-token");
@@ -80,6 +86,7 @@ describe("individual staff task centre",()=>{
     await user.type(screen.getByLabelText("Password"),"secure-staff-password");
     await user.click(screen.getByRole("button",{name:"Sign in"}));
     await screen.findByText("Campus Technician");
+    await user.click(screen.getByRole("tab",{name:"Account"}));
     await user.type(screen.getByLabelText("Current password"),"secure-staff-password");
     await user.type(screen.getByLabelText("New password (minimum 12 characters)"),"another-secure-password");
     await user.click(screen.getByRole("button",{name:"Update password"}));

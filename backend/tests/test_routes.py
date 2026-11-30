@@ -144,4 +144,150 @@ class IssueApiTests(unittest.TestCase):
         self.assertIn("choose a category manually", response.json()["detail"])
         self.assertNotIn(secret, response.text)
 
+    PNG = "data:image/png;base64,iVBORw0KGgo="
+
+    def analysis(self, **overrides):
+        data = {"category": "HVAC", "score": 0.82, "category_scores": {"HVAC": 0.82, "Facility": 0.1, "Other": 0.08},
+                "hazard": None, "needs_more_info": False, "suggested_title": "Heating or air-conditioning problem",
+                "suggested_description": "Photo report. The image appears to show a HVAC issue (82% match).", "model": "test/clip"}
+        data.update(overrides); return data
+
+    def test_image_only_report_uses_photo_suggestion(self):
+        r = self.client.post("/issues", json={"location": "Library 2F", "building": "Library", "image_data": self.PNG, "image_analysis": self.analysis()})
+        self.assertEqual(r.status_code, 201, r.text)
+        body = r.json()
+        self.assertEqual(body["title"], "Heating or air-conditioning problem")
+        self.assertEqual(body["category"], "HVAC")
+        self.assertEqual(body["department"], "HVAC Maintenance")
+        self.assertEqual(body["building"], "Library")
+        self.assertTrue(body["ai_analysis"]["image_only"])
+        self.assertEqual(body["ai_analysis"]["category_source"], "image")
+
+    def test_image_only_report_asks_for_text_when_photo_is_unclear(self):
+        r = self.client.post("/issues", json={"location": "Library 2F", "image_data": self.PNG, "image_analysis": self.analysis(needs_more_info=True, suggested_title=None)})
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("add a short title and description", r.json()["detail"])
+
+    def test_image_only_report_without_analysis_is_rejected(self):
+        r = self.client.post("/issues", json={"location": "Library 2F", "image_data": self.PNG})
+        self.assertEqual(r.status_code, 422)
+
+    def test_report_without_photo_still_requires_text(self):
+        r = self.client.post("/issues", json={"location": "Library 2F", "title": "", "description": ""})
+        self.assertEqual(r.status_code, 422)
+
+    def test_photo_hazard_raises_risk_and_priority(self):
+        hazard = {"key": "exposed_wiring", "label": "Exposed electrical wiring", "score": 0.8, "risk_points": 5}
+        r = self.client.post("/issues", json=self.payload(title="Wall socket", description="Please check this socket.", priority="Low", image_data=self.PNG, image_analysis=self.analysis(category="Electrical", category_scores={"Electrical": 0.9}, hazard=hazard)))
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()["risk_level"], "High")
+        self.assertEqual(r.json()["priority"], "High")
+        self.assertTrue(any("staff must confirm" in reason for reason in r.json()["risk_reasons"]))
+
+    def test_photo_and_text_are_combined(self):
+        r = self.client.post("/issues", json=self.payload(title="Classroom problem", description="Something is wrong in this classroom.", image_data=self.PNG, image_analysis=self.analysis(category="IT", score=0.9, category_scores={"IT": 0.9, "Other": 0.1})))
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()["ai_analysis"]["category_source"], "image+text")
+        self.assertEqual(r.json()["department"], "IT Infrastructure")
+
+    def test_reporter_category_choice_is_kept(self):
+        r = self.client.post("/issues", json=self.payload(category="Plumbing", image_data=self.PNG, image_analysis=self.analysis()))
+        self.assertEqual(r.json()["category"], "Plumbing")
+        self.assertEqual(r.json()["ai_analysis"]["category_source"], "user")
+
+    def test_response_time_analytics_requires_admin(self):
+        self.assertEqual(self.client.get("/issues/analytics/response-times").status_code, 401)
+
+    def staff_session(self):
+        r=self.client.post("/issues/staff/bootstrap",json={"bootstrap_key":"test-bootstrap-key","email":"admin@campus.test","full_name":"Campus Admin","password":"secure-admin-password","department":"Campus Administration"})
+        return {"Authorization":f"Bearer {r.json()['access_token']}"}
+
+    def test_equipment_is_saved(self):
+        r = self.client.post("/issues", json=self.payload(equipment="Projector"))
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()["equipment"], "Projector")
+
+    def test_resolution_note_is_saved_with_status(self):
+        headers = self.staff_session()
+        issue = self.client.post("/issues", json=self.payload()).json()
+        r = self.client.patch(f"/issues/{issue['id']}/status", json={"status": "Resolved", "resolution_note": "Replaced the ballast."}, headers=headers)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["resolution_note"], "Replaced the ballast.")
+        self.assertEqual(r.json()["status"], "Resolved")
+
+    def test_priority_prediction_is_stored_with_report(self):
+        r = self.client.post("/issues", json=self.payload(title="Blocked sink", description="The sink is blocked and water drains slowly.", location="Library restroom"))
+        self.assertEqual(r.status_code, 201, r.text)
+        p = r.json()["ai_analysis"]["priority"]
+        self.assertEqual(p["final"], r.json()["priority"])
+        self.assertIn(p["method"], {"random_forest", "rules"})
+        self.assertIn("rule_priority", p)
+
+    def test_possible_duplicate_is_flagged_not_rejected_and_can_be_reviewed(self):
+        first = self.client.post("/issues", json=self.payload(title="Water leaking from ceiling", description="Water is dripping from the ceiling in the library third floor", location="Library, Floor 3", building="Library", category="Plumbing")).json()
+        second = self.client.post("/issues", json=self.payload(title="Ceiling leak", description="Water drips from the ceiling near the library stairs on floor 3", location="Library, Floor 3", building="Library", category="Plumbing"))
+        self.assertEqual(second.status_code, 201, second.text)
+        matches = second.json()["ai_analysis"]["duplicates"]["matches"]
+        self.assertEqual(matches[0]["issue_id"], first["id"])
+        headers = self.staff_session()
+        r = self.client.patch(f"/issues/{second.json()['id']}/duplicate-review", json={"decision": "duplicate", "duplicate_of": first["id"]}, headers=headers)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["ai_analysis"]["duplicates"]["review"]["duplicate_of"], first["id"])
+        self.assertEqual(r.json()["status"], "Submitted")  # nothing is closed automatically
+
+    def test_duplicate_review_requires_staff(self):
+        issue = self.client.post("/issues", json=self.payload()).json()
+        self.assertEqual(self.client.patch(f"/issues/{issue['id']}/duplicate-review", json={"decision": "not_duplicate"}).status_code, 401)
+
+    def backdate(self, issue_id, hours):
+        from datetime import datetime, timedelta, timezone
+        from app.models import Issue
+        with self.Session() as db:
+            row = db.get(Issue, issue_id); row.created_at = datetime.now(timezone.utc) - timedelta(hours=hours); db.commit()
+
+    def test_overdue_high_priority_report_is_escalated_once_and_can_be_acknowledged(self):
+        headers = self.staff_session()
+        issue = self.client.post("/issues", json=self.payload(title="Exposed wire", description="Exposed electrical wire sparking near the door")).json()
+        self.assertEqual(issue["priority"], "High")
+        self.backdate(issue["id"], 5)
+        self.assertEqual(self.client.post("/issues/escalations/check", headers=headers).json()["created"], 1)
+        self.assertEqual(self.client.post("/issues/escalations/check", headers=headers).json()["created"], 0)
+        rows = self.client.get("/issues/escalations", headers=headers).json()
+        self.assertEqual((rows[0]["issue_id"], rows[0]["kind"]), (issue["id"], "start"))
+        ack = self.client.post(f"/issues/escalations/{rows[0]['id']}/acknowledge", headers=headers)
+        self.assertEqual(ack.status_code, 200, ack.text)
+        self.assertIsNotNone(ack.json()["acknowledged_at"])
+        self.assertEqual(self.client.get(f"/issues/track/{issue['tracking_code']}").json()["status"], "Submitted")  # status unchanged
+
+    def test_response_targets_can_be_changed_by_admin_and_are_validated(self):
+        headers = self.staff_session()
+        ok = self.client.patch("/issues/response-targets", json={"targets": [{"priority": "Medium", "start_within_minutes": 60, "resolve_within_minutes": 600, "auto_escalate": True}]}, headers=headers)
+        self.assertEqual(ok.status_code, 200, ok.text)
+        medium = [t for t in ok.json() if t["priority"] == "Medium"][0]
+        self.assertEqual((medium["start_within_minutes"], medium["auto_escalate"]), (60, True))
+        bad = self.client.patch("/issues/response-targets", json={"targets": [{"priority": "High", "start_within_minutes": 600, "resolve_within_minutes": 60, "auto_escalate": True}]}, headers=headers)
+        self.assertEqual(bad.status_code, 422)
+
+    def test_escalation_endpoints_require_staff(self):
+        self.assertEqual(self.client.get("/issues/escalations").status_code, 401)
+        self.assertEqual(self.client.post("/issues/escalations/check").status_code, 401)
+
+    def test_staff_can_confirm_priority_and_admin_can_retrain(self):
+        headers = self.staff_session()
+        issue = self.client.post("/issues", json=self.payload(title="Blocked sink", description="The sink is blocked and drains slowly.")).json()
+        r = self.client.patch(f"/issues/{issue['id']}/priority", json={"priority": "High"}, headers=headers)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["priority"], "High")
+        confirmed = r.json()["ai_analysis"]["priority"]["confirmed"]
+        self.assertEqual((confirmed["value"], confirmed["previous"]), ("High", issue["priority"]))
+        summary = self.client.post("/issues/priority-model/retrain", headers=headers).json()
+        self.assertEqual(summary["confirmed_rows"], 1)
+        self.assertTrue(summary["available"])
+        self.assertEqual(self.client.get("/issues/priority-model", headers=headers).json()["confirmed_rows"], 1)
+
+    def test_priority_endpoints_require_staff(self):
+        issue = self.client.post("/issues", json=self.payload()).json()
+        self.assertEqual(self.client.patch(f"/issues/{issue['id']}/priority", json={"priority": "Low"}).status_code, 401)
+        self.assertEqual(self.client.post("/issues/priority-model/retrain").status_code, 401)
+
 if __name__=="__main__": unittest.main()

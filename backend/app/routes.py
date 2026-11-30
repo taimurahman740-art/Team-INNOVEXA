@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timezone
 import binascii
 import hmac
 import os
@@ -9,15 +10,20 @@ from sqlalchemy.orm import Session
 
 from .auth import TOKEN_LIFETIME_SECONDS, create_access_token, get_current_staff, hash_password, require_admin, verify_password
 from .database import get_db
-from .models import Issue, IssueStatusHistory, StaffUser
+from .models import Escalation, Issue, IssueStatusHistory, ResponseTarget, StaffUser
 from .schemas import (
     IssueCreate, ImageClassificationRequest, IssueRead, IssuePublicRead,
     IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead,
-    IssueAssignmentUpdate, StaffLogin, StaffBootstrap, StaffUserCreate,
+    IssueAssignmentUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
     StaffUserRead, StaffTokenRead, StaffSetupStatus,
+    EscalationRead, ResponseTargetRead, ResponseTargetsUpdate,
 )
 from .image_recognition import classify_campus_image
-from .services import assess_safety_risk, classify_issue, suggest_category, suggest_department, suggest_priority
+from .priority_model import get_model, predict_priority, retrain
+from .duplicates import OPEN_STATUSES, find_possible_duplicates
+from .analytics import response_time_stats
+from .escalation import run_check
+from .services import assess_safety_risk, choose_category, classify_issue, merge_image_hazard_risk, routing_reason, suggest_department, suggest_priority
 
 router = APIRouter(prefix="/issues", tags=["issues"])
 IMAGE_PATTERN = re.compile(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$")
@@ -134,6 +140,7 @@ def _department_scope(statement, user: StaffUser):
 
 @router.get("/staff", response_model=list[IssueRead])
 def list_staff_issues(user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    run_check(db)  # throttled overdue/escalation check (no scheduler on Render's free tier)
     statement = select(Issue).order_by(Issue.created_at.desc())
     return db.scalars(_department_scope(statement, user)).all()
 
@@ -155,9 +162,15 @@ def update_status(issue_id: int, payload: IssueStatusUpdate, user: StaffUser = D
         raise HTTPException(status_code=404, detail="Issue not found")
     if not _can_work(issue, user):
         raise HTTPException(status_code=403, detail="This report is assigned to another department or staff member.")
+    changed = False
     if issue.status != payload.status:
         db.add(IssueStatusHistory(issue_id=issue.id, old_status=issue.status, new_status=payload.status, changed_by=user.email[:80]))
         issue.status = payload.status
+        changed = True
+    if payload.resolution_note is not None:
+        issue.resolution_note = payload.resolution_note.strip() or None
+        changed = True
+    if changed:
         db.commit()
     db.refresh(issue)
     return issue
@@ -182,6 +195,68 @@ def assign_issue(issue_id: int, payload: IssueAssignmentUpdate, admin: StaffUser
     return issue
 
 
+@router.get("/response-targets", response_model=list[ResponseTargetRead])
+def list_response_targets(user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    order = {"High": 0, "Medium": 1, "Low": 2}
+    return sorted(db.query(ResponseTarget).all(), key=lambda t: order.get(t.priority, 9))
+
+
+@router.patch("/response-targets", response_model=list[ResponseTargetRead])
+def update_response_targets(payload: ResponseTargetsUpdate, admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
+    if len({t.priority for t in payload.targets}) != len(payload.targets):
+        raise HTTPException(status_code=422, detail="Each priority can appear only once.")
+    for t in payload.targets:
+        row = db.get(ResponseTarget, t.priority) or ResponseTarget(priority=t.priority)
+        row.start_within_minutes, row.resolve_within_minutes, row.auto_escalate = t.start_within_minutes, t.resolve_within_minutes, t.auto_escalate
+        row.updated_at, row.updated_by = datetime.now(timezone.utc), admin.email[:80]
+        db.add(row)
+    db.commit()
+    run_check(db, force=True)
+    return list_response_targets(admin, db)
+
+
+def _escalation_read(e: Escalation, issue: Issue) -> dict:
+    return {**{c: getattr(e, c) for c in ("id", "issue_id", "kind", "priority", "target_minutes", "reason", "escalated_to", "created_at", "acknowledged_at", "acknowledged_by")},
+            "issue_title": issue.title, "issue_status": issue.status, "issue_department": issue.department, "issue_location": issue.location}
+
+
+@router.get("/escalations", response_model=list[EscalationRead])
+def list_escalations(user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    """Admins see every escalation; staff see those for their department."""
+    run_check(db)
+    query = db.query(Escalation, Issue).join(Issue, Issue.id == Escalation.issue_id)
+    if user.role != "admin":
+        query = query.filter(Issue.department == user.department)
+    return [_escalation_read(e, i) for e, i in query.order_by(Escalation.created_at.desc()).limit(300).all()]
+
+
+@router.post("/escalations/check")
+def check_escalations(admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
+    return {"created": run_check(db, force=True)}
+
+
+@router.post("/escalations/{escalation_id}/acknowledge", response_model=EscalationRead)
+def acknowledge_escalation(escalation_id: int, user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    escalation = db.get(Escalation, escalation_id)
+    if escalation is None:
+        raise HTTPException(status_code=404, detail="Escalation not found")
+    issue = db.get(Issue, escalation.issue_id)
+    if user.role != "admin" and issue.department != user.department:
+        raise HTTPException(status_code=403, detail="This escalation is outside your department.")
+    if escalation.acknowledged_at is None:
+        escalation.acknowledged_at, escalation.acknowledged_by = datetime.now(timezone.utc), user.email[:80]
+        db.commit()
+    return _escalation_read(escalation, issue)
+
+
+@router.get("/analytics/response-times")
+def analytics_response_times(admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
+    """Real response and resolution times from status history (administrators only)."""
+    issues = [{"id": i.id, "created_at": i.created_at, "department": i.department, "priority": i.priority} for i in db.scalars(select(Issue)).all()]
+    history = [{"issue_id": h.issue_id, "new_status": h.new_status, "changed_at": h.changed_at} for h in db.scalars(select(IssueStatusHistory)).all()]
+    return response_time_stats(issues, history)
+
+
 @router.get("/{issue_id}/history", response_model=list[IssueStatusHistoryRead])
 def get_issue_history(issue_id: int, user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
     issue = db.get(Issue, issue_id)
@@ -197,20 +272,112 @@ def create_issue(payload: IssueCreate, db: Session = Depends(get_db)):
     if payload.image_data and not validate_image_data(payload.image_data):
         raise HTTPException(status_code=422, detail="Image must be PNG, JPEG or WEBP.")
 
-    _, confidence = classify_issue(payload.title, payload.description)
-    category = (
-        payload.category
-        if payload.category != "Other"
-        else suggest_category(payload.title, payload.description)
-    )
+    analysis = payload.image_analysis.model_dump() if (payload.image_data and payload.image_analysis) else None
+    user_title = (payload.title or "").strip()
+    user_description = (payload.description or "").strip()
+    has_user_text = len(user_title) >= 3 and len(user_description) >= 5
+    title, description = user_title, user_description
+    if not has_user_text:
+        # Image-only report: fill the gaps from the photo suggestion, or ask for more.
+        if analysis is None or analysis.get("needs_more_info"):
+            raise HTTPException(status_code=422, detail="The photo alone is not enough to identify the problem. Please add a short title and description.")
+        if len(title) < 3:
+            title = (analysis.get("suggested_title") or f"{analysis['category']} issue (photo report)")[:120]
+        if len(description) < 5:
+            description = analysis.get("suggested_description") or "Photo report submitted without a description."
 
-    risk_score, risk_level, risk_reasons = assess_safety_risk(payload.title, payload.description)
-    suggested_priority = suggest_priority(payload.title, payload.description)
-    final_priority = "High" if risk_score >= 5 else (payload.priority or suggested_priority)
-    issue = Issue(title=payload.title.strip(), description=payload.description.strip(), location=payload.location.strip(), category=category, priority=final_priority, status="Submitted", department=suggest_department(category), image_data=payload.image_data, classification_confidence=round(confidence,4), risk_score=risk_score, risk_level=risk_level, risk_reasons=risk_reasons)
+    _, text_confidence = classify_issue(title, description)
+    if payload.category not in (None, "Other"):
+        category, confidence, source, fusion = payload.category, text_confidence, "user", {}
+    else:
+        category, confidence, source, fusion = choose_category(title, description, has_user_text, analysis)
+
+    # Keyword risk uses only what the reporter wrote, so suggested text cannot count twice.
+    risk_score, _, risk_reasons = assess_safety_risk(user_title, user_description)
+    risk_score, risk_level, risk_reasons = merge_image_hazard_risk(risk_score, risk_reasons, analysis)
+    rule_priority = suggest_priority(user_title, user_description) if has_user_text else ("High" if risk_score >= 5 else "Medium")
+    prediction = predict_priority(category, title, description, payload.location, risk_score, rule_priority, (payload.building or "").strip() or None)
+    # Safety floor first; otherwise a priority chosen by the reporter, otherwise the model.
+    final_priority = "High" if risk_score >= 5 else (payload.priority or prediction["final"])
+    prediction["reporter_choice"] = payload.priority
+    ai_analysis = {
+        "priority": prediction,
+        "image_only": not has_user_text,
+        "category_source": source,
+        "routing_reason": routing_reason(category, source),
+        **fusion,
+    }
+    department = suggest_department(category)
+    ai_analysis["duplicates"] = _duplicate_check(db, {"title": title, "description": description, "department": department, "building": (payload.building or "").strip() or None, "image_data": payload.image_data})
+    if analysis:
+        ai_analysis["image"] = {k: analysis.get(k) for k in ("category", "score", "category_scores", "hazard", "model")}
+    issue = Issue(title=title, description=description, location=payload.location.strip(), building=(payload.building or "").strip() or None, equipment=(payload.equipment or "").strip() or None, category=category, priority=final_priority, status="Submitted", department=department, image_data=payload.image_data, classification_confidence=round(confidence, 4), risk_score=risk_score, risk_level=risk_level, risk_reasons=risk_reasons, ai_analysis=ai_analysis)
     db.add(issue)
     db.flush()
     db.add(IssueStatusHistory(issue_id=issue.id, old_status=None, new_status="Submitted", changed_by="system"))
+    db.commit()
+    db.refresh(issue)
+    return issue
+
+
+def _duplicate_check(db: Session, new: dict) -> dict:
+    """Flag similar open reports for staff review. Never blocks or rejects the new report."""
+    try:
+        recent = db.scalars(select(Issue).where(Issue.status.in_(OPEN_STATUSES)).order_by(Issue.created_at.desc()).limit(50)).all()
+        candidates = [{"id": i.id, "title": i.title, "description": i.description, "department": i.department, "building": i.building, "image_data": i.image_data, "status": i.status} for i in recent]
+        return {"method": "tfidf_text_cosine+image_feature_cosine", "matches": find_possible_duplicates(new, candidates), "review": None}
+    except Exception as exc:  # the check is advisory; a failure must not lose the report
+        return {"method": "unavailable", "matches": [], "review": None, "error": type(exc).__name__}
+
+
+@router.patch("/{issue_id}/priority", response_model=IssueRead)
+def confirm_priority(issue_id: int, payload: PriorityConfirm, user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    """Staff confirm or correct a report's priority. The decision becomes a human label for retraining."""
+    issue = db.get(Issue, issue_id)
+    if issue is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    if not _can_work(issue, user):
+        raise HTTPException(status_code=403, detail="This report is outside your assigned work.")
+    analysis = dict(issue.ai_analysis or {})
+    priority = dict(analysis.get("priority") or {"method": "none"})
+    priority["confirmed"] = {"value": payload.priority, "previous": issue.priority, "model_predicted": priority.get("predicted"),
+                             "by": user.email[:80], "at": datetime.now(timezone.utc).isoformat()}
+    analysis["priority"] = priority
+    issue.ai_analysis = analysis  # reassign so SQLAlchemy saves the JSON change
+    issue.priority = payload.priority
+    db.commit()
+    db.refresh(issue)
+    return issue
+
+
+@router.get("/priority-model")
+def priority_model_status(user: StaffUser = Depends(get_current_staff)):
+    return get_model().summary()
+
+
+@router.post("/priority-model/retrain")
+def retrain_priority_model(admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
+    """Rebuild the model from sample data, staff-confirmed reports and resolution history. Reads only."""
+    return retrain(db)
+
+
+@router.patch("/{issue_id}/duplicate-review", response_model=IssueRead)
+def review_duplicate(issue_id: int, payload: DuplicateReview, user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    """Staff confirm or dismiss a possible duplicate. Nothing is merged or closed automatically."""
+    issue = db.get(Issue, issue_id)
+    if issue is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    if not _can_work(issue, user):
+        raise HTTPException(status_code=403, detail="This report is outside your assigned work.")
+    if payload.decision == "duplicate":
+        if payload.duplicate_of is None or payload.duplicate_of == issue.id or db.get(Issue, payload.duplicate_of) is None:
+            raise HTTPException(status_code=422, detail="Choose the existing report this one duplicates.")
+    analysis = dict(issue.ai_analysis or {})
+    duplicates = dict(analysis.get("duplicates") or {"method": "manual", "matches": []})
+    duplicates["review"] = {"decision": payload.decision, "duplicate_of": payload.duplicate_of if payload.decision == "duplicate" else None,
+                            "reviewed_by": user.email[:80], "reviewed_at": datetime.now(timezone.utc).isoformat()}
+    analysis["duplicates"] = duplicates
+    issue.ai_analysis = analysis  # reassign so SQLAlchemy saves the JSON change
     db.commit()
     db.refresh(issue)
     return issue

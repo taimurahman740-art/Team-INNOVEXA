@@ -26,12 +26,24 @@ async def lifespan(app: FastAPI):
         if "assigned_staff_id" not in columns:
             connection.execute(text("ALTER TABLE issues ADD COLUMN assigned_staff_id INTEGER"))
         connection.execute(text("CREATE INDEX IF NOT EXISTS ix_issues_assigned_staff_id ON issues (assigned_staff_id)"))
-        for name, definition in [("image_data","TEXT"),("classification_confidence","FLOAT"),("risk_score","INTEGER NOT NULL DEFAULT 0"),("risk_level","VARCHAR(20) NOT NULL DEFAULT 'Low'"),("risk_reasons","JSON NOT NULL DEFAULT '[]'")]:
+        for name, definition in [("image_data","TEXT"),("classification_confidence","FLOAT"),("risk_score","INTEGER NOT NULL DEFAULT 0"),("risk_level","VARCHAR(20) NOT NULL DEFAULT 'Low'"),("risk_reasons","JSON NOT NULL DEFAULT '[]'"),("building","VARCHAR(80)"),("ai_analysis","JSON"),("equipment","VARCHAR(80)"),("resolution_note","TEXT")]:
             if name not in columns:
                 connection.execute(text(f"ALTER TABLE issues ADD COLUMN {name} {definition}"))
+    # Default response targets (feature 2): inserted only when a priority has none.
+    from .database import SessionLocal
+    from .escalation import ensure_default_targets
+    with SessionLocal() as db:
+        ensure_default_targets(db)
+    # Train the small priority model once at startup so the first report is not slowed down.
+    from .priority_model import get_model, retrain
+    try:
+        with SessionLocal() as db:
+            retrain(db)  # sample data + staff-confirmed reports + resolution history
+    except Exception:
+        get_model()  # database not ready: train on the sample data only
     yield
 
-app = FastAPI(title="INNOVEXA Smart Campus API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="INNOVEXA Smart Campus API", version="0.4.0", lifespan=lifespan)
 origins = [x.strip() for x in os.getenv("FRONTEND_ORIGINS", "*").split(",") if x.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["GET","POST","PATCH","OPTIONS"], allow_headers=["Content-Type","Authorization"])
 app.include_router(router)
