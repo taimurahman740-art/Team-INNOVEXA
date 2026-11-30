@@ -177,7 +177,7 @@ def classify_campus_image(image_bytes: bytes, token: str, model: str) -> dict:
 # Vision-language model path (default)
 # ---------------------------------------------------------------------------
 DEFAULT_VISION_MODELS = ("google/gemma-4-26B-A4B-it", "Qwen/Qwen3-VL-8B-Instruct")
-DEFAULT_GEMINI_MODELS = ("gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash")
+DEFAULT_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 # The model states a match level, not a probability. These fixed weights turn that
