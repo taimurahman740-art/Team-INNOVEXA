@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Category = Literal["Facility", "Electrical", "Plumbing", "HVAC", "IT", "Cleaning", "Safety", "Other"]
-HazardKey = Literal["exposed_wiring", "water_pooling", "structural_crack", "broken_glass"]
+HazardKey = Literal["fire_smoke", "exposed_wiring", "water_pooling", "structural_crack", "broken_glass"]
 Priority = Literal["Low", "Medium", "High"]
 Status = Literal["Submitted", "In Progress", "Resolved", "Closed"]
 StaffRole = Literal["admin", "staff"]

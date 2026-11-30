@@ -7,7 +7,7 @@ All models live in `backend/app/`. Every AI result is a suggestion that staff re
 |---|---|---|
 | Text classification (Naive Bayes) | In use | `services.py` |
 | Multimodal image + text classification, photo-only reports | In use | `image_recognition.py`, `services.choose_category` |
-| Hazard detection and severity (zero-shot CLIP) | In use, confirmed by staff | `image_recognition.py` |
+| Hazard detection and severity (zero-shot vision-language model) | In use, confirmed by staff | `image_recognition.py` |
 | Priority prediction (Random Forest) | In use; learns from resolution history and staff-confirmed priorities | `priority_model.py`, `history.py` |
 | Duplicate-ticket detection | In use, flags for staff review | `duplicates.py` |
 
@@ -62,11 +62,19 @@ The model's most common error is predicting Low for a Medium report.
 
 **Limitation:** these checks are hand-made examples, not real campus data. Check the thresholds on real reports and photos, and count false flags from the staff reviews (`review.decision`), before claiming performance.
 
-## Calibrating photo analysis on real campus photos
+## Photo analysis (features 1 and 6)
 
-The thresholds in `image_recognition.py` were set by judgement, not measured. To measure and tune them:
+**Model:** a vision-language model on Hugging Face Inference Providers, used zero-shot (no training on campus photos). The backend tries `google/gemma-4-26B-A4B-it`, then `Qwen/Qwen3-VL-8B-Instruct`, then `Qwen/Qwen2.5-VL-7B-Instruct`, and uses the first that answers. Override the list with the `HF_VISION_MODELS` environment variable (comma-separated). It uses the same `HF_TOKEN`; a fine-grained token needs the "Make calls to Inference Providers" permission, and calls use the account's Inference Providers credits.
 
-1. Take 10–20 photos on campus: a few of each common problem (leaks, broken lights, damaged furniture, air conditioners, computers), a few with a visible hazard (exposed wiring, water on the floor, cracks, broken glass), and two or three unclear or unrelated photos.
+**Why not CLIP any more:** the app first used CLIP (`openai/clip-vit-large-patch14`). Hugging Face stopped hosting CLIP and every other zero-shot image-classification model on its inference providers, so every photo request failed with "Image recognition is temporarily unavailable". The CLIP code is kept and can be switched back on with `IMAGE_ANALYSIS_BACKEND=clip` if a self-hosted CLIP endpoint is available.
+
+**How it works:** the prompt lists the fixed categories and hazards (fire or smoke, exposed wiring, water pooling, structural crack, broken glass). The model must reply in JSON with one category, a match level (`strong`, `possible` or `unclear`), up to two alternatives, at most one visible hazard, and a short description of what it sees. Labels outside the lists are ignored. `unclear`, `Other` or an invalid answer asks the reporter for a description instead of guessing, unless a hazard is visible, in which case the report is routed by the hazard.
+
+**Numbers:** the model gives a match level, not a probability. For combining photo and text, `strong` counts as 0.8, `possible` as 0.55 and alternatives as 0.15 and 0.1. These are fixed design weights, not measured accuracy, and the app never shows them as percentages.
+
+## Measuring photo analysis on real campus photos
+
+1. Take 10–20 photos on campus: a few of each common problem (leaks, broken lights, damaged furniture, air conditioners, computers), a few with a visible hazard, and two or three unclear or unrelated photos.
 2. Put them in one folder with a `labels.csv`:
    ```
    file,category,hazard
@@ -74,7 +82,7 @@ The thresholds in `image_recognition.py` were set by judgement, not measured. To
    broken_socket_eng.jpg,Electrical,exposed_wiring
    blurry_hallway.jpg,Other,none
    ```
-3. From `backend/`, run `HF_TOKEN=... python scripts/calibrate_photos.py path/to/folder`.
-4. Read `calibration_report.md` in the folder. Set the three recommended values as environment variables on the Render API service: `IMAGE_CATEGORY_MIN_SCORE`, `IMAGE_CATEGORY_MIN_MARGIN` and `IMAGE_HAZARD_MIN_SCORE`.
+3. From `backend/`, run `HF_TOKEN=... python scripts/evaluate_photos.py path/to/folder`.
+4. Read `photo_evaluation.md` in the folder: how many photos got an answer, how many categories were right, and hazards found, falsely flagged or missed. Report the results with the photo count; with 10–20 photos they are rough estimates.
 
-The script replays the app's own decision rules over a grid of thresholds (`app/calibration.py`, tested in `tests/test_calibration.py`). It recommends the most accurate category settings that still answer for at least 60% of photos, taking the stricter settings when several tie, and the hazard threshold with the best F1. Raw scores are cached in `scores.json`, so re-running costs no model calls. Nothing is written to the database. Report the results with the photo count: with 10–20 photos they are rough estimates.
+`scripts/calibrate_photos.py` is the older threshold-tuning tool for the CLIP backend only.

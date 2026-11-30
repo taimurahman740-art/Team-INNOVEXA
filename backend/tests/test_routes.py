@@ -107,7 +107,7 @@ class IssueApiTests(unittest.TestCase):
 
     def test_image_classification_rejects_invalid_image_before_provider_call(self):
         with patch.dict(os.environ, {"HF_TOKEN": "test-token"}):
-            with patch("app.routes.classify_campus_image") as classify:
+            with patch("app.routes.analyse_photo") as classify:
                 response = self.client.post(
                     "/issues/image-classification",
                     json={"image_data": "data:image/png;base64,not-a-real-png"},
@@ -115,11 +115,11 @@ class IssueApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         classify.assert_not_called()
 
-    def test_image_classification_uses_configured_model(self):
+    def test_image_classification_passes_image_and_type(self):
         image_data = "data:image/png;base64,iVBORw0KGgo="
-        with patch.dict(os.environ, {"HF_TOKEN": "test-token", "HF_IMAGE_MODEL": "custom/test-model"}):
+        with patch.dict(os.environ, {"HF_TOKEN": "test-token"}):
             with patch(
-                "app.routes.classify_campus_image",
+                "app.routes.analyse_photo",
                 return_value={"category": "Electrical", "score": 0.91, "model": "custom/test-model"},
             ) as classify:
                 response = self.client.post(
@@ -127,13 +127,13 @@ class IssueApiTests(unittest.TestCase):
                     json={"image_data": image_data},
                 )
         self.assertEqual(response.status_code, 200)
-        classify.assert_called_once_with(bytes.fromhex("89504e470d0a1a0a"), "test-token", "custom/test-model")
+        classify.assert_called_once_with(bytes.fromhex("89504e470d0a1a0a"), "test-token", "image/png")
 
     def test_image_provider_failure_returns_safe_fallback_message(self):
         secret = "hf-test-secret-must-not-leak"
         with patch.dict(os.environ, {"HF_TOKEN": secret}):
             with patch(
-                "app.routes.classify_campus_image",
+                "app.routes.analyse_photo",
                 side_effect=RuntimeError(f"provider failed with token {secret}"),
             ):
                 response = self.client.post(
@@ -143,6 +143,15 @@ class IssueApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 502)
         self.assertIn("choose a category manually", response.json()["detail"])
         self.assertNotIn(secret, response.text)
+
+    def test_image_provider_failure_log_hides_token(self):
+        secret = "hf-test-secret-must-not-leak"
+        with patch.dict(os.environ, {"HF_TOKEN": secret}):
+            with patch("app.routes.analyse_photo", side_effect=RuntimeError(f"bad token {secret}")):
+                with self.assertLogs("app.routes", level="WARNING") as logs:
+                    self.client.post("/issues/image-classification", json={"image_data": "data:image/png;base64,iVBORw0KGgo="})
+        self.assertTrue(any("Image recognition failed" in line for line in logs.output))
+        self.assertFalse(any(secret in line for line in logs.output))
 
     PNG = "data:image/png;base64,iVBORw0KGgo="
 

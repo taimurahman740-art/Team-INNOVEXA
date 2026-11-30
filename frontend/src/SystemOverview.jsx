@@ -9,14 +9,14 @@ const FEATURES = [
   {n: 3, name: "Maintenance dashboard and student status tracking", how: "Staff dashboards, task queues, status updates with resolution notes. Students track progress with a code, no account needed.", where: [["Track a report", "tracking"], ["Staff dashboard", "staff-dashboard"]], role: "Student, Staff", status: "Available"},
   {n: 4, name: "Automatic maintenance-department routing", how: "Each category maps to a department, including HVAC and IT Infrastructure. The routing reason is stored and shown to staff.", where: [["Report an issue", "report"]], role: "Student", status: "Available"},
   {n: 5, name: "Machine-learning priority prediction", how: "Random Forest on category, safety risk, area traffic, service disruption and the resolution history of similar reports, with a safety floor. Staff confirm or correct priorities, and the model retrains on those real labels.", where: [["Issue details", "staff-tasks"], ["Analytics", "admin-analytics"]], role: "Staff, Admin", status: "Available"},
-  {n: 6, name: "Computer-vision hazard detection and severity", how: "Zero-shot CLIP checks photos for exposed wiring, water pooling, structural cracks and broken glass. A hazard raises the risk score; staff confirm it on site.", where: [["Report an issue", "report"]], role: "Student", status: "Available"},
+  {n: 6, name: "Computer-vision hazard detection and severity", how: "A zero-shot vision-language model checks photos for fire or smoke, exposed wiring, water pooling, structural cracks and broken glass. A hazard raises the risk score; staff confirm it on site.", where: [["Report an issue", "report"]], role: "Student", status: "Available"},
   {n: 7, name: "Duplicate-ticket detection", how: "TF-IDF text cosine and photo feature cosine against open reports in the same department or building. Matches are flagged for staff review, never rejected.", where: [["Issue details", "staff-tasks"]], role: "Staff", status: "Available"},
   {n: 8, name: "Multimodal vision and text classification", how: "Photo and description probabilities are combined. A clear photo alone is enough; an unclear one prompts the student for a description.", where: [["Report an issue", "report"]], role: "Student", status: "Available"},
 ];
 
 const MODELS = [
   {name: "Text classifier", method: "Multinomial Naive Bayes", data: "14 paraphrased Tongmyong board posts and starter phrases", result: "24 of 30 synthetic hold-out reports matched (macro F1 0.84)", limit: "Synthetic hold-out set, not real-world accuracy"},
-  {name: "Photo analysis", method: "Zero-shot CLIP (clip-vit-large-patch14)", data: "No training; text prompts per category and hazard", result: "Uncertain photos ask for a description instead of guessing", limit: "Not tuned on campus photos; staff confirm every hazard"},
+  {name: "Photo analysis", method: "Zero-shot vision-language model (Gemma 4, Qwen-VL as fallback)", data: "No training; fixed list of categories and hazards in the prompt", result: "Uncertain photos ask for a description instead of guessing", limit: "Not tuned on campus photos; staff confirm every hazard"},
   {name: "Priority prediction", method: "Random Forest, 200 trees", data: "44 labelled sample reports (30 synthetic), plus staff-confirmed reports and resolution history as they accumulate", result: "Accuracy 0.67 vs 0.64 for keyword rules; missed 40 vs 60 High reports of 110 held out", limit: "Tiny, mostly synthetic data; a baseline, not validated"},
   {name: "Duplicate detection", method: "TF-IDF and image-feature cosine similarity", data: "Calibrated on hand-made report and photo pairs", result: "Duplicates 0.27–0.52 vs different 0.00–0.04 (text); same scene 0.71 vs different 0.17 (photo)", limit: "Photo check finds the same scene, not the same kind of fault"},
   {name: "Escalation", method: "Rule engine with configurable targets", data: "Report timestamps and status history", result: "Overdue detection and alerts verified by automated tests", limit: "Runs when staff use the app (no background scheduler on the free hosting tier)"},
@@ -26,7 +26,7 @@ const STACK = [
   ["Frontend", "React 18, Vite 5, installable PWA with offline notice"],
   ["Backend", "Python, FastAPI, SQLAlchemy"],
   ["Database", "Neon PostgreSQL"],
-  ["Machine learning", "scikit-learn, Hugging Face Inference (CLIP), Pillow"],
+  ["Machine learning", "scikit-learn, Hugging Face Inference Providers (vision-language model), Pillow"],
   ["Hosting", "Render (web service and static site)"],
   ["Quality", "GitHub Actions on every push: 122 backend tests, 19 frontend tests, model evaluations, production build"],
 ];
@@ -51,7 +51,7 @@ function Flow() {
         {node(Brain, "FastAPI backend", "Routing, priority model, duplicates, escalation")}
         <div className="flow-row">
           {node(Database, "Neon PostgreSQL", "Reports, history, escalations")}
-          {node(Cloud, "Hugging Face", "CLIP photo analysis")}
+          {node(Cloud, "Hugging Face", "Photo analysis")}
         </div>
       </div>
     </div>

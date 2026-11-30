@@ -14,7 +14,7 @@ const FEATURES = [
   ["Maintenance dashboard and student tracking", "live", "Staff tasks and tracking codes"],
   ["Automatic department routing", "live", "Category to department, with reason shown"],
   ["Machine-learning priority prediction", "live", "Random Forest with a safety floor; learns from resolution history and staff-confirmed priorities"],
-  ["Computer-vision hazard detection and severity", "live", "Zero-shot CLIP, confirmed by staff"],
+  ["Computer-vision hazard detection and severity", "live", "Zero-shot vision model, confirmed by staff"],
   ["Duplicate-ticket detection", "live", "Text and photo similarity, flagged for staff review"],
   ["Multimodal vision and text classification", "live", "Photo and description combined; photo-only reports"],
 ];

@@ -1,17 +1,23 @@
 """Hosted zero-shot image analysis for campus facility reports.
 
-Method: CLIP (openai/clip-vit-large-patch14 by default) via Hugging Face hosted
-inference, used *zero-shot*. The model has not been trained or fine-tuned on
-campus photos. It compares the photo against short text prompts and returns a
-similarity score per prompt. Two passes are made:
+Default method (IMAGE_ANALYSIS_BACKEND=vision): a vision-language model served by
+Hugging Face Inference Providers (Gemma 4 or Qwen-VL, tried in order). The model
+is used *zero-shot*: it has not been trained or fine-tuned on campus photos. It is
+given the fixed list of maintenance categories and hazards and must answer in
+JSON with one category, a match level (strong / possible / unclear) and at most
+one visible hazard.
 
-1. Category pass: one prompt per maintenance category (routing).
-2. Hazard pass: one prompt per predefined visible hazard, plus a "no hazard" prompt.
+Alternative method (IMAGE_ANALYSIS_BACKEND=clip): CLIP zero-shot similarity
+(openai/clip-vit-large-patch14). Kept for reference; Hugging Face no longer hosts
+CLIP on any inference provider, so it only works with a self-hosted endpoint.
 
 Every result is a suggestion for human review. When the model is unsure the
 response says so (needs_more_info) instead of inventing a report.
 """
+import base64
+import json
 import os
+import re
 
 from huggingface_hub import InferenceClient
 
@@ -30,8 +36,9 @@ CANDIDATE_LABELS = {
 
 # key -> (prompt, human label, risk points added to the safety score, default category)
 # Suggested severity per hazard (a triage suggestion, confirmed by staff on site).
-HAZARD_SEVERITY = {"exposed_wiring": "High", "structural_crack": "Medium", "water_pooling": "Medium", "broken_glass": "Medium"}
+HAZARD_SEVERITY = {"fire_smoke": "High", "exposed_wiring": "High", "structural_crack": "Medium", "water_pooling": "Medium", "broken_glass": "Medium"}
 HAZARDS = {
+    "fire_smoke": ("a photo of fire, flames or thick smoke inside or around a building", "Fire or smoke", 5, "Safety"),
     "exposed_wiring": ("a photo of exposed or bare electrical wires hanging out of a wall, ceiling or socket", "Exposed electrical wiring", 5, "Electrical"),
     "water_pooling": ("a photo of a puddle of standing water pooling on an indoor floor", "Water pooling on the floor", 2, "Plumbing"),
     "structural_crack": ("a photo of a large crack running through a concrete wall, ceiling or floor", "Structural crack", 3, "Facility"),
@@ -163,3 +170,135 @@ def classify_campus_image(image_bytes: bytes, token: str, model: str) -> dict:
     except Exception:
         hazard_predictions = None  # hazard detection is optional; category still useful
     return interpret_predictions(category_predictions, hazard_predictions, model)
+
+
+# ---------------------------------------------------------------------------
+# Vision-language model path (default)
+# ---------------------------------------------------------------------------
+DEFAULT_VISION_MODELS = ("google/gemma-4-26B-A4B-it", "Qwen/Qwen3-VL-8B-Instruct", "Qwen/Qwen2.5-VL-7B-Instruct")
+
+# The model states a match level, not a probability. These fixed weights turn that
+# level into inputs for the text+photo fusion in services.choose_category. They are
+# design constants, not measured accuracy, and are never shown to users as numbers.
+MATCH_WEIGHT = {"strong": 0.8, "possible": 0.55}
+ALTERNATIVE_WEIGHTS = (0.15, 0.1)
+HAZARD_WEIGHT = {"clear": 0.9, "possible": 0.6}
+
+
+def vision_models() -> list[str]:
+    configured = [m.strip() for m in os.getenv("HF_VISION_MODELS", "").split(",") if m.strip()]
+    return configured or list(DEFAULT_VISION_MODELS)
+
+
+def build_vision_prompt() -> str:
+    categories = "\n".join(f"- {key}: {text.removeprefix('a photo of ')}" for key, text in CANDIDATE_LABELS.items())
+    hazards = "\n".join(f"- {key}: {prompt.removeprefix('a photo of ')}" for key, (prompt, *_rest) in HAZARDS.items())
+    return (
+        "You help route campus maintenance reports. Look at the photo and answer with JSON only, no other text.\n"
+        "Categories (pick exactly one key):\n" f"{categories}\n"
+        "Hazards (pick one key only if it is actually visible, otherwise \"none\"):\n" f"{hazards}\n"
+        "JSON format:\n"
+        '{"category": "<category key>", "match": "strong" | "possible" | "unclear", '
+        '"alternatives": ["<up to 2 other plausible category keys>"], '
+        '"hazard": "<hazard key or none>", "hazard_visible": "clear" | "possible" | "none", '
+        '"seen": "<what is visible, at most 12 words>"}\n'
+        'Use "unclear" when the photo does not clearly show a campus maintenance problem. Do not guess.'
+    )
+
+
+def _parse_json(text: str) -> dict:
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        raise RuntimeError("The vision model did not return JSON")
+    return json.loads(text[start:end + 1])
+
+
+def interpret_vision_answer(answer: dict, model: str) -> dict:
+    """Turn the model's JSON answer into the same reviewable result as the CLIP path."""
+    category = answer.get("category")
+    match = str(answer.get("match", "unclear")).lower()
+    valid_category = category in CANDIDATE_LABELS
+
+    hazard = None
+    hazard_key = answer.get("hazard")
+    visible = str(answer.get("hazard_visible", "none")).lower()
+    if hazard_key in HAZARDS and visible in HAZARD_WEIGHT:
+        _, label, points, _ = HAZARDS[hazard_key]
+        hazard = {"key": hazard_key, "label": label, "score": HAZARD_WEIGHT[visible], "risk_points": points}
+
+    uncertain = not valid_category or match not in MATCH_WEIGHT or category == "Other"
+    if uncertain and hazard:
+        category, match, uncertain = HAZARDS[hazard["key"]][3], "possible", False
+    if not valid_category and not hazard:
+        category = "Other"
+
+    category_scores = {}
+    if not uncertain:
+        category_scores[category] = MATCH_WEIGHT[match]
+        alternatives = [a for a in answer.get("alternatives") or [] if a in CANDIDATE_LABELS and a not in (category, "Other")]
+        for alt, weight in zip(alternatives, ALTERNATIVE_WEIGHTS):
+            category_scores[alt] = weight
+    ranked = sorted(category_scores.items(), key=lambda pair: pair[1], reverse=True)
+
+    result = {
+        "category": category,
+        "score": category_scores.get(category, 0.0),
+        "model": model,
+        "method": "zero-shot vision-language model (not trained on campus photos)",
+        "category_scores": category_scores or None,
+        "top_categories": [{"category": c, "score": s} for c, s in ranked[:3]],
+        "hazard": hazard,
+        "needs_more_info": uncertain,
+        "requires_human_review": True,
+        "suggested_title": None,
+        "suggested_description": None,
+        "message": None,
+        "recommended_department": suggest_department(category),
+        "match_strength": "uncertain" if uncertain else ("strong" if match == "strong" else "moderate"),
+        "suggested_severity": HAZARD_SEVERITY.get(hazard["key"]) if hazard else None,
+        "estimated_priority": ("High" if hazard and hazard["risk_points"] >= 5 else "Medium" if hazard else None),
+    }
+    if uncertain:
+        result["message"] = "The photo is not clear enough to identify the problem. Please add a short title and description."
+        return result
+
+    seen = re.sub(r"\s+", " ", str(answer.get("seen") or "")).strip().rstrip(".")[:120]
+    if hazard:
+        title = f"Possible {hazard['label'].lower()}"
+        seen = seen or f"possible {hazard['label'].lower()}"
+    else:
+        title = SUGGESTED_TITLES[category]
+        seen = seen or f"a {SUGGESTED_TITLES[category].lower()}"
+    result["suggested_title"] = title
+    result["suggested_description"] = (
+        f"Photo report. The image appears to show {seen[:1].lower() + seen[1:]}. "
+        "This text was suggested automatically from the photo and should be checked by the reporter and staff."
+    )
+    result["message"] = "Suggested from the photo. Please review before submitting."
+    return result
+
+
+def classify_with_vision_model(image_bytes: bytes, token: str, mime: str = "image/jpeg") -> dict:
+    """Ask each configured vision model in turn; return the first usable answer."""
+    client = InferenceClient(provider="auto", api_key=token, timeout=25)
+    data_url = f"data:{mime};base64,{base64.b64encode(image_bytes).decode()}"
+    messages = [{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": data_url}},
+        {"type": "text", "text": build_vision_prompt()},
+    ]}]
+    last_error: Exception | None = None
+    for model in vision_models():
+        try:
+            response = client.chat_completion(messages=messages, model=model, max_tokens=200, temperature=0)
+            return interpret_vision_answer(_parse_json(response.choices[0].message.content), model)
+        except Exception as exc:  # try the next hosted model
+            last_error = exc
+    raise RuntimeError("No hosted vision model answered") from last_error
+
+
+def analyse_photo(image_bytes: bytes, token: str, mime: str = "image/jpeg") -> dict:
+    """Entry point used by the API: vision model by default, CLIP if configured."""
+    if os.getenv("IMAGE_ANALYSIS_BACKEND", "vision").lower() == "clip":
+        return classify_campus_image(image_bytes, token, os.getenv("HF_IMAGE_MODEL", "openai/clip-vit-large-patch14"))
+    return classify_with_vision_model(image_bytes, token, mime)

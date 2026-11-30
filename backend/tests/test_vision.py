@@ -1,0 +1,115 @@
+import json
+import os
+import sys
+import types
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app import image_recognition as ir
+from app.schemas import ImageAnalysis
+from app.services import choose_category, merge_image_hazard_risk
+
+
+def reply(payload):
+    text = payload if isinstance(payload, str) else json.dumps(payload)
+    return types.SimpleNamespace(choices=[types.SimpleNamespace(message=types.SimpleNamespace(content=text))])
+
+
+class FakeClient:
+    answers = {}
+    calls = []
+
+    def __init__(self, **_kwargs):
+        pass
+
+    def chat_completion(self, messages, model, **_kwargs):
+        FakeClient.calls.append(model)
+        answer = FakeClient.answers[model]
+        if isinstance(answer, Exception):
+            raise answer
+        return reply(answer)
+
+
+class VisionModelTests(unittest.TestCase):
+    def setUp(self):
+        FakeClient.calls = []
+        patcher = mock.patch.object(ir, "InferenceClient", FakeClient)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("HF_VISION_MODELS", None)
+        os.environ.pop("IMAGE_ANALYSIS_BACKEND", None)
+        self.first = ir.DEFAULT_VISION_MODELS[0]
+
+    def test_clear_photo_gives_category_and_suggestion(self):
+        FakeClient.answers = {self.first: {"category": "Plumbing", "match": "strong", "alternatives": ["Facility"], "hazard": "none", "hazard_visible": "none", "seen": "A leaking pipe under a sink"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertEqual(result["category"], "Plumbing")
+        self.assertEqual(result["match_strength"], "strong")
+        self.assertFalse(result["needs_more_info"])
+        self.assertIn("a leaking pipe under a sink", result["suggested_description"])
+        self.assertEqual([c["category"] for c in result["top_categories"]], ["Plumbing", "Facility"])
+        ImageAnalysis(**result)  # accepted by the submit schema
+
+    def test_fire_photo_is_a_high_severity_safety_hazard(self):
+        FakeClient.answers = {self.first: {"category": "Safety", "match": "strong", "alternatives": [], "hazard": "fire_smoke", "hazard_visible": "clear", "seen": "A building on fire at night"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertEqual(result["category"], "Safety")
+        self.assertEqual(result["hazard"]["key"], "fire_smoke")
+        self.assertEqual(result["suggested_severity"], "High")
+        self.assertEqual(result["estimated_priority"], "High")
+        score, level, _ = merge_image_hazard_risk(0, [], result)
+        self.assertEqual((score, level), (5, "High"))
+        ImageAnalysis(**result)
+
+    def test_unclear_photo_asks_for_description(self):
+        FakeClient.answers = {self.first: {"category": "Other", "match": "unclear", "hazard": "none", "hazard_visible": "none", "seen": "a cat"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertTrue(result["needs_more_info"])
+        self.assertIsNone(result["suggested_title"])
+        self.assertEqual(choose_category("", "", False, result)[2], "low_confidence")
+
+    def test_hazard_rescues_unclear_category(self):
+        FakeClient.answers = {self.first: {"category": "Other", "match": "unclear", "hazard": "exposed_wiring", "hazard_visible": "possible"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertFalse(result["needs_more_info"])
+        self.assertEqual(result["category"], "Electrical")
+
+    def test_invented_labels_are_ignored(self):
+        FakeClient.answers = {self.first: {"category": "Lava", "match": "strong", "hazard": "dragons", "hazard_visible": "clear"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertTrue(result["needs_more_info"])
+        self.assertIsNone(result["hazard"])
+
+    def test_json_inside_text_and_thinking_is_parsed(self):
+        text = '<think>looking</think>Here you go:\n```json\n{"category": "IT", "match": "possible", "hazard": "none", "hazard_visible": "none", "seen": "A projector"}\n```'
+        FakeClient.answers = {self.first: text}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertEqual((result["category"], result["match_strength"]), ("IT", "moderate"))
+
+    def test_falls_back_to_next_model(self):
+        second = ir.DEFAULT_VISION_MODELS[1]
+        FakeClient.answers = {self.first: RuntimeError("provider down"), second: {"category": "HVAC", "match": "strong", "hazard": "none", "hazard_visible": "none"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertEqual(result["model"], second)
+        self.assertEqual(FakeClient.calls[:2], [self.first, second])
+
+    def test_all_models_failing_raises(self):
+        FakeClient.answers = {m: RuntimeError("down") for m in ir.DEFAULT_VISION_MODELS}
+        with self.assertRaises(RuntimeError):
+            ir.analyse_photo(b"img", "token")
+
+    def test_model_list_can_be_configured(self):
+        os.environ["HF_VISION_MODELS"] = "org/a, org/b"
+        self.addCleanup(os.environ.pop, "HF_VISION_MODELS", None)
+        self.assertEqual(ir.vision_models(), ["org/a", "org/b"])
+
+    def test_prompt_lists_every_category_and_hazard(self):
+        prompt = ir.build_vision_prompt()
+        for key in list(ir.CANDIDATE_LABELS) + list(ir.HAZARDS):
+            self.assertIn(f"- {key}:", prompt)
+
+
+if __name__ == "__main__":
+    unittest.main()
