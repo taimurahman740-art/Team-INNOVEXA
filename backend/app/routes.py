@@ -390,13 +390,17 @@ def image_classification(payload: ImageClassificationRequest):
     if not validate_image_data(payload.image_data):
         raise HTTPException(status_code=422, detail="Image must be a valid PNG, JPEG or WEBP.")
     token = os.getenv("HF_TOKEN")
-    if not token:
-        raise HTTPException(status_code=503, detail="Image recognition is not configured yet. Add HF_TOKEN to the backend environment.")
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    if not token and not gemini_key:
+        raise HTTPException(status_code=503, detail="Image recognition is not configured yet. Add GEMINI_API_KEY or HF_TOKEN to the backend environment.")
     match = IMAGE_PATTERN.fullmatch(payload.image_data)
     image_bytes = base64.b64decode(match.group(2), validate=True)
     try:
-        return analyse_photo(image_bytes, token, f"image/{match.group(1)}")
+        return analyse_photo(image_bytes, token, f"image/{match.group(1)}", gemini_key=gemini_key)
     except Exception as exc:
         reason = f"{type(exc).__name__}: {exc}" + (f" (last error: {type(exc.__cause__).__name__}: {exc.__cause__})" if exc.__cause__ else "")
-        logger.warning("Image recognition failed: %s", reason.replace(token, "[HF_TOKEN]")[:1500])
+        for secret in (token, gemini_key):
+            if secret:
+                reason = reason.replace(secret, "[KEY]")
+        logger.warning("Image recognition failed: %s", reason[:2000])
         raise HTTPException(status_code=502, detail="Image recognition is temporarily unavailable. You can still choose a category manually.") from exc

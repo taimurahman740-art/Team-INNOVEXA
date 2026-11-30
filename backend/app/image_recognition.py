@@ -1,7 +1,8 @@
 """Hosted zero-shot image analysis for campus facility reports.
 
-Default method (IMAGE_ANALYSIS_BACKEND=vision): a vision-language model served by
-Hugging Face Inference Providers (Gemma 4 or Qwen-VL, tried in order). The model
+Default method (IMAGE_ANALYSIS_BACKEND=vision): a vision-language model. Google
+Gemini (free tier, GEMINI_API_KEY) is tried first, then Hugging Face Inference
+Providers (Gemma 4 or Qwen3-VL, HF_TOKEN). The model
 is used *zero-shot*: it has not been trained or fine-tuned on campus photos. It is
 given the fixed list of maintenance categories and hazards and must answer in
 JSON with one category, a match level (strong / possible / unclear) and at most
@@ -175,7 +176,9 @@ def classify_campus_image(image_bytes: bytes, token: str, model: str) -> dict:
 # ---------------------------------------------------------------------------
 # Vision-language model path (default)
 # ---------------------------------------------------------------------------
-DEFAULT_VISION_MODELS = ("google/gemma-4-26B-A4B-it", "Qwen/Qwen3-VL-8B-Instruct", "Qwen/Qwen2.5-VL-7B-Instruct")
+DEFAULT_VISION_MODELS = ("google/gemma-4-26B-A4B-it", "Qwen/Qwen3-VL-8B-Instruct")
+DEFAULT_GEMINI_MODELS = ("gemini-2.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash")
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 # The model states a match level, not a probability. These fixed weights turn that
 # level into inputs for the text+photo fusion in services.choose_category. They are
@@ -188,6 +191,11 @@ HAZARD_WEIGHT = {"clear": 0.9, "possible": 0.6}
 def vision_models() -> list[str]:
     configured = [m.strip() for m in os.getenv("HF_VISION_MODELS", "").split(",") if m.strip()]
     return configured or list(DEFAULT_VISION_MODELS)
+
+
+def gemini_models() -> list[str]:
+    configured = [m.strip() for m in os.getenv("GEMINI_MODELS", "").split(",") if m.strip()]
+    return configured or list(DEFAULT_GEMINI_MODELS)
 
 
 def build_vision_prompt() -> str:
@@ -331,8 +339,50 @@ def classify_with_vision_model(image_bytes: bytes, token: str, mime: str = "imag
     raise RuntimeError("No hosted vision model answered. " + " | ".join(errors))
 
 
-def analyse_photo(image_bytes: bytes, token: str, mime: str = "image/jpeg") -> dict:
-    """Entry point used by the API: vision model by default, CLIP if configured."""
+def classify_with_gemini(image_bytes: bytes, api_key: str, mime: str = "image/jpeg") -> dict:
+    """Ask each configured Gemini model in turn (Google AI Studio free tier works)."""
+    import httpx
+
+    image_bytes, mime = prepare_image(image_bytes, mime)
+    body = {
+        "contents": [{"role": "user", "parts": [
+            {"inline_data": {"mime_type": mime, "data": base64.b64encode(image_bytes).decode()}},
+            {"text": build_vision_prompt()},
+        ]}],
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 2048},
+    }
+    errors = []
+    for model in gemini_models():
+        try:
+            response = httpx.post(GEMINI_URL.format(model=model), json=body, headers={"x-goog-api-key": api_key}, timeout=30)
+            response.raise_for_status()
+            parts = response.json()["candidates"][0]["content"]["parts"]
+            text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
+            return interpret_vision_answer(_parse_json(text), model)
+        except Exception as exc:  # try the next model
+            errors.append(f"{model}: {_describe_error(exc)}")
+    raise RuntimeError("No Gemini model answered. " + " | ".join(errors))
+
+
+def analyse_photo(image_bytes: bytes, token: str | None, mime: str = "image/jpeg", gemini_key: str | None = None) -> dict:
+    """Entry point used by the API.
+
+    Order: Gemini (if GEMINI_API_KEY is set), then Hugging Face vision models (if
+    HF_TOKEN is set). IMAGE_ANALYSIS_BACKEND=clip forces the old CLIP path.
+    """
     if os.getenv("IMAGE_ANALYSIS_BACKEND", "vision").lower() == "clip":
         return classify_campus_image(image_bytes, token, os.getenv("HF_IMAGE_MODEL", "openai/clip-vit-large-patch14"))
-    return classify_with_vision_model(image_bytes, token, mime)
+    errors = []
+    if gemini_key:
+        try:
+            return classify_with_gemini(image_bytes, gemini_key, mime)
+        except Exception as exc:
+            errors.append(str(exc))
+    if token:
+        try:
+            return classify_with_vision_model(image_bytes, token, mime)
+        except Exception as exc:
+            errors.append(str(exc))
+    if not errors:
+        raise RuntimeError("No image recognition key is configured")
+    raise RuntimeError(" || ".join(errors))
