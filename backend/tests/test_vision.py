@@ -212,3 +212,61 @@ class GeminiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HazardCoverageTests(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(ir, "InferenceClient", FakeClient)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.first = ir.DEFAULT_VISION_MODELS[0]
+
+    def test_natural_and_man_made_hazards_are_both_covered(self):
+        natural = {k for k in ir.HAZARDS if k in ir.NATURAL_HAZARDS}
+        self.assertGreaterEqual(len(natural), 6)
+        self.assertGreaterEqual(len(ir.HAZARDS) - len(natural), 12)
+        from app.schemas import HazardKey
+        self.assertEqual(set(HazardKey.__args__), set(ir.HAZARDS))
+
+    def test_several_hazards_most_dangerous_first(self):
+        FakeClient.answers = {self.first: {"category": "Safety", "match": "strong", "hazards": [
+            {"key": "broken_glass", "visible": "clear"}, {"key": "earthquake_damage", "visible": "clear"}, {"key": "fall_hazard", "visible": "possible"}],
+            "seen": "A building damaged by an earthquake"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertEqual(result["hazard"]["key"], "earthquake_damage")
+        self.assertEqual(result["hazard"]["type"], "natural")
+        self.assertEqual([h["key"] for h in result["other_hazards"]], ["broken_glass", "fall_hazard"])
+        self.assertIn("Possible emergency", result["message"])
+        self.assertIn("broken glass", result["suggested_description"])
+        ImageAnalysis(**result)
+        score, level, reasons = merge_image_hazard_risk(0, [], result)
+        self.assertEqual((score, level), (5, "High"))  # only the leading hazard adds points
+        self.assertEqual(len(reasons), 3)
+
+    def test_man_made_non_emergency_hazard(self):
+        FakeClient.answers = {self.first: {"category": "Cleaning", "match": "strong", "hazards": [{"key": "sharps_biohazard", "visible": "clear"}]}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertEqual((result["hazard"]["type"], result["hazard"]["emergency"], result["suggested_severity"]), ("man-made", False, "Medium"))
+        self.assertNotIn("emergency", result["message"].lower())
+
+
+class HazardKeywordTests(unittest.TestCase):
+    def test_new_written_hazards_raise_risk(self):
+        from app.services import assess_safety_risk, choose_category
+        cases = {
+            "Earthquake cracked the library wall": "Possible natural disaster damage",
+            "Basement is flooded after the typhoon": "Possible natural disaster damage",
+            "Chemical spill in the chemistry lab": "Possible chemical or hazardous material",
+            "Fallen tree blocking the main path": "Storm or wind damage",
+            "Black ice on the stairs near dorm 3": "Slippery snow or ice",
+            "Used needles behind the gym": "Sharps or biohazard waste",
+            "Open manhole near the parking gate": "Unguarded hole or construction hazard",
+        }
+        for text, reason in cases.items():
+            with self.subTest(text=text):
+                self.assertIn(reason, assess_safety_risk(text, "")[2])
+        self.assertEqual(choose_category("Chemical spill in lab 204", "strong smell", True, None)[2], "safety_override")
+
+    def test_negated_hazard_is_ignored(self):
+        from app.services import assess_safety_risk
+        self.assertNotIn("Possible natural disaster damage", assess_safety_risk("No earthquake damage, just a squeaky door", "")[2])

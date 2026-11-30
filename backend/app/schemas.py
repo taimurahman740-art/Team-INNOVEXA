@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Category = Literal["Facility", "Electrical", "Plumbing", "HVAC", "IT", "Cleaning", "Safety", "Other"]
-HazardKey = Literal["fire_smoke", "flooding", "exposed_wiring", "water_pooling", "structural_crack", "broken_glass"]
+HazardKey = Literal["fire_smoke", "flooding", "earthquake_damage", "landslide", "storm_damage", "snow_ice", "gas_chemical", "exposed_wiring", "electrical_burn", "water_electrical", "collapse", "blocked_exit", "fire_equipment", "structural_crack", "falling_object", "construction_hazard", "sharps_biohazard", "vehicle_accident", "water_pooling", "broken_glass", "fall_hazard", "mould"]
 Priority = Literal["Low", "Medium", "High"]
 Status = Literal["Submitted", "In Progress", "Resolved", "Closed"]
 StaffRole = Literal["admin", "staff"]
@@ -15,6 +15,8 @@ class ImageHazard(BaseModel):
     label: str = Field(max_length=80)
     score: float = Field(ge=0, le=1)
     risk_points: int = Field(default=0, ge=0, le=5)
+    type: str | None = Field(default=None, max_length=20)
+    emergency: bool = False
 
 
 class ImageAnalysis(BaseModel):
@@ -28,6 +30,7 @@ class ImageAnalysis(BaseModel):
     score: float = Field(ge=0, le=1)
     category_scores: dict[Category, float] | None = None
     hazard: ImageHazard | None = None
+    other_hazards: list[ImageHazard] | None = None
     needs_more_info: bool = False
     suggested_title: str | None = Field(default=None, max_length=120)
     suggested_description: str | None = Field(default=None, max_length=600)

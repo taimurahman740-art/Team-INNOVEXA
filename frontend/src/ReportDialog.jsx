@@ -10,7 +10,7 @@ const MAX_BYTES = 2 * 1024 * 1024;
 
 function AnalysisPanel({form, state, onUseCategory, onRemove}) {
   const r = form.image_analysis;
-  const ready = state.status === "success" && r;
+  const ready = (state.status === "success" || state.status === "warning") && r;
   const department = r?.recommended_department || (r && DEPARTMENT_BY_CATEGORY[r.category]);
   return (
     <div className={`ai-panel ai-${state.status}`}>
@@ -26,11 +26,12 @@ function AnalysisPanel({form, state, onUseCategory, onRemove}) {
           <dl className="ai-facts">
             <div><dt>Predicted issue</dt><dd>{categoryName(r.category)}</dd></div>
             <div><dt>Match strength</dt><dd><StrengthIndicator strength={r.match_strength}/></dd></div>
-            <div><dt>Visible hazard</dt><dd>{r.hazard ? <span className="hazard-text"><AlertTriangle size={14} aria-hidden="true"/>{r.hazard.label}</span> : <span className="muted"><ShieldCheck size={14} aria-hidden="true"/> None detected</span>}</dd></div>
+            <div><dt>Visible hazard</dt><dd>{r.hazard ? <span className="hazard-text"><AlertTriangle size={14} aria-hidden="true"/>{r.hazard.label}{r.hazard.type && <span className="hazard-type"> · {r.hazard.type}</span>}</span> : <span className="muted"><ShieldCheck size={14} aria-hidden="true"/> None detected</span>}</dd></div>
             <div><dt>Suggested severity</dt><dd>{r.suggested_severity ? <SeverityBadge severity={r.suggested_severity}/> : <span className="muted">{r.hazard ? "Assessed by staff" : "No visible hazard"}</span>}</dd></div>
             <div><dt>Suggested priority</dt><dd>{r.estimated_priority ? <PriorityBadge priority={r.estimated_priority}/> : <span className="muted">Set on submit from your description</span>}</dd></div>
             <div><dt>Department</dt><dd>{department || "Set on submit"}</dd></div>
           </dl>
+          {r.other_hazards?.length > 0 && <p className="ai-alternatives">Also possible: {r.other_hazards.map(h => h.label).join(", ")}</p>}
           {r.top_categories?.length > 1 && <p className="ai-alternatives">Other possibilities: {r.top_categories.slice(1).map(t => categoryName(t.category)).join(", ")}</p>}
           {form.category !== r.category
             ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => onUseCategory(r.category)}><CheckCircle2 size={14}/>Use {categoryName(r.category)} as category</button>
