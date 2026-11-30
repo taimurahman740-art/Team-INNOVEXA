@@ -63,6 +63,18 @@ class VisionModelTests(unittest.TestCase):
         self.assertEqual((score, level), (5, "High"))
         ImageAnalysis(**result)
 
+    def test_flood_photo_is_a_high_severity_safety_hazard(self):
+        FakeClient.answers = {self.first: {"category": "Safety", "match": "strong", "hazard": "flooding", "hazard_visible": "clear", "seen": "Flood water covering buildings and roads"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertEqual((result["category"], result["hazard"]["key"], result["suggested_severity"]), ("Safety", "flooding", "High"))
+        ImageAnalysis(**result)
+
+    def test_unrelated_photo_says_so(self):
+        FakeClient.answers = {self.first: {"category": "Other", "match": "strong", "hazard": "none", "hazard_visible": "none", "seen": "a plate of food"}}
+        result = ir.analyse_photo(b"img", "token")
+        self.assertTrue(result["needs_more_info"])
+        self.assertIn("does not look like a campus facility problem", result["message"])
+
     def test_unclear_photo_asks_for_description(self):
         FakeClient.answers = {self.first: {"category": "Other", "match": "unclear", "hazard": "none", "hazard_visible": "none", "seen": "a cat"}}
         result = ir.analyse_photo(b"img", "token")
