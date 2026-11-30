@@ -28,7 +28,7 @@ const STACK = [
   ["Database", "Neon PostgreSQL"],
   ["Machine learning", "scikit-learn, Hugging Face Inference (CLIP), Pillow"],
   ["Hosting", "Render (web service and static site)"],
-  ["Quality", "GitHub Actions on every push: 110 backend tests, 19 frontend tests, model evaluations, production build"],
+  ["Quality", "GitHub Actions on every push: 122 backend tests, 19 frontend tests, model evaluations, production build"],
 ];
 
 const PRINCIPLES = [
@@ -69,7 +69,7 @@ export default function SystemOverview({onOpen}) {
         <div><dt>Approved features</dt><dd>8</dd></div>
         <div><dt>Available</dt><dd>8</dd></div>
         <div><dt>Pending</dt><dd>0</dd></div>
-        <div><dt>Automated tests</dt><dd>129</dd></div>
+        <div><dt>Automated tests</dt><dd>141</dd></div>
       </dl>
     </section>
 
