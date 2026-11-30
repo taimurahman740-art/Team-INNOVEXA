@@ -36,7 +36,7 @@ function AnalysisPanel({form, state, onUseCategory, onRemove}) {
             ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => onUseCategory(r.category)}><CheckCircle2 size={14}/>Use {categoryName(r.category)} as category</button>
             : <p className="ai-applied"><CheckCircle2 size={14} aria-hidden="true"/>Category set to {categoryName(r.category)}</p>}
         </>}
-        <p className="ai-disclaimer">Zero-shot image model (CLIP). Match strength compares the photo with each category description; it is not a measured accuracy. Hazards are confirmed by staff.</p>
+        <p className="ai-disclaimer">Zero-shot vision-language model, not trained on campus photos. Match strength is the model’s own stated certainty, not a measured accuracy. Hazards are confirmed by staff.</p>
       </div>
     </div>
   );

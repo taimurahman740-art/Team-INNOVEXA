@@ -1,4 +1,5 @@
 import base64
+import logging
 from datetime import datetime, timezone
 import binascii
 import hmac
@@ -18,7 +19,7 @@ from .schemas import (
     StaffUserRead, StaffTokenRead, StaffSetupStatus,
     EscalationRead, ResponseTargetRead, ResponseTargetsUpdate,
 )
-from .image_recognition import classify_campus_image
+from .image_recognition import analyse_photo
 from .priority_model import get_model, predict_priority, retrain
 from .duplicates import OPEN_STATUSES, find_possible_duplicates
 from .analytics import response_time_stats
@@ -26,6 +27,7 @@ from .escalation import run_check
 from .services import assess_safety_risk, choose_category, classify_issue, merge_image_hazard_risk, routing_reason, suggest_department, suggest_priority
 
 router = APIRouter(prefix="/issues", tags=["issues"])
+logger = logging.getLogger(__name__)
 IMAGE_PATTERN = re.compile(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$")
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
@@ -393,6 +395,8 @@ def image_classification(payload: ImageClassificationRequest):
     match = IMAGE_PATTERN.fullmatch(payload.image_data)
     image_bytes = base64.b64decode(match.group(2), validate=True)
     try:
-        return classify_campus_image(image_bytes, token, os.getenv("HF_IMAGE_MODEL", "openai/clip-vit-large-patch14"))
+        return analyse_photo(image_bytes, token, f"image/{match.group(1)}")
     except Exception as exc:
+        reason = f"{type(exc).__name__}: {exc}" + (f" (last error: {type(exc.__cause__).__name__}: {exc.__cause__})" if exc.__cause__ else "")
+        logger.warning("Image recognition failed: %s", reason.replace(token, "[HF_TOKEN]")[:500])
         raise HTTPException(status_code=502, detail="Image recognition is temporarily unavailable. You can still choose a category manually.") from exc
