@@ -13,7 +13,7 @@ const FEATURES = [
   ["Automatic escalation and response-time management", "live", "Configurable targets, overdue detection, admin alerts and history"],
   ["Maintenance dashboard and student tracking", "live", "Staff tasks and tracking codes"],
   ["Automatic department routing", "live", "Category to department, with reason shown"],
-  ["Machine-learning priority prediction", "partial", "Random Forest baseline with a safety floor; resolution-time feature pending"],
+  ["Machine-learning priority prediction", "live", "Random Forest with a safety floor; learns from resolution history and staff-confirmed priorities"],
   ["Computer-vision hazard detection and severity", "live", "Zero-shot CLIP, confirmed by staff"],
   ["Duplicate-ticket detection", "live", "Text and photo similarity, flagged for staff review"],
   ["Multimodal vision and text classification", "live", "Photo and description combined; photo-only reports"],
@@ -86,7 +86,24 @@ function Overview({issues, d, timings, s, onOpen}) {
   </>;
 }
 
-function Analytics({issues, d, timings}) {
+function PriorityModelCard({s}) {
+  const m = s?.priorityModel;
+  return <section className="panel">
+    <div className="panel-head"><div><h2>Priority model</h2><p>Random Forest that predicts priority for new reports, with the safety rules as a floor.</p></div>
+      <button className="btn btn-secondary btn-sm" onClick={s?.retrainModel} disabled={!s}><RefreshCw size={14}/>Retrain model</button></div>
+    {!m ? <p className="muted">Model status is not available.</p> : <>
+      <dl className="model-facts">
+        <div><dt>Trained on</dt><dd>{m.training_rows} reports</dd></div>
+        <div><dt>Sample reports</dt><dd>{m.sample_rows}</dd></div>
+        <div><dt>Confirmed by staff</dt><dd>{m.confirmed_rows}</dd></div>
+        <div><dt>Resolution history</dt><dd>{m.uses_resolution_history ? `In use (${m.history_groups} groups)` : "Not enough resolved reports yet"}</dd></div>
+      </dl>
+      <p className="muted">Staff confirmations and resolved reports improve the model each time it is retrained. Retraining reads the database and changes no reports.</p>
+    </>}
+  </section>;
+}
+
+function Analytics({issues, d, timings, s}) {
   if (!issues.length) return <section className="panel"><EmptyState icon={AlertTriangle} title="No reports to analyse yet">Charts appear once reports are submitted.</EmptyState></section>;
   return <>
     <section className="panel">
@@ -117,6 +134,7 @@ function Analytics({issues, d, timings}) {
         <tbody>{d.workload.map(w => <tr key={w.department}><td data-label="Department"><strong>{w.department}</strong></td><td data-label="Open" className="num">{w.open}</td><td data-label="High priority" className="num">{w.high}</td><td data-label="In progress" className="num">{w.progress}</td><td data-label="Oldest open">{formatDuration(w.oldest)}</td></tr>)}</tbody>
       </table></div>}
     </section>
+    <PriorityModelCard s={s}/>
   </>;
 }
 
@@ -231,7 +249,7 @@ function Escalations({d, s}) {
 
 export default function AdminInsights({issues, timings, s, section = "overview", onOpen = () => {}}) {
   const d = useStats(issues);
-  if (section === "analytics") return <Analytics issues={issues} d={d} timings={timings}/>;
+  if (section === "analytics") return <Analytics issues={issues} d={d} timings={timings} s={s}/>;
   if (section === "recurring") return <Recurring d={d}/>;
   if (section === "escalations") return <Escalations d={d} s={s}/>;
   return <Overview issues={issues} d={d} timings={timings} s={s} onOpen={onOpen}/>;

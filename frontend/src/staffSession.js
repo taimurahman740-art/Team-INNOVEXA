@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
 import {
-  acknowledgeEscalation, assignIssue, bootstrapStaffAdmin, changeStaffPassword, createStaffUser, getEscalations, getIssueHistory, getResponseTargets, getResponseTimes, runEscalationCheck, updateResponseTargets,
+  acknowledgeEscalation, assignIssue, confirmPriority, getPriorityModel, retrainPriorityModel, bootstrapStaffAdmin, changeStaffPassword, createStaffUser, getEscalations, getIssueHistory, getResponseTargets, getResponseTimes, runEscalationCheck, updateResponseTargets,
   getStaffIssues, getStaffSetupStatus, reviewDuplicate, getStaffUsers, loginStaff, resetStaffPassword, setStaffActive,
 } from "./api.js";
 
@@ -18,6 +18,7 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
   const [staffUsers, setStaffUsers] = useState([]);
   const [timings, setTimings] = useState(null);
   const [targets, setTargets] = useState([]), [escalations, setEscalations] = useState([]);
+  const [priorityModel, setPriorityModel] = useState(null);
   const [history, setHistory] = useState({});
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -31,7 +32,25 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
       .finally(() => setAuthReady(true));
   }, [enabled]);
 
+  function loadPriorityModel(accessToken) {
+    Promise.resolve().then(() => getPriorityModel(accessToken)).then(r => setPriorityModel(r || null)).catch(() => setPriorityModel(null));
+  }
+  async function confirmPriorityOf(id, priority) {
+    try {
+      const item = await confirmPriority(id, priority, token);
+      setStaffIssues(old => old.map(x => (x.id === id ? item : x)));
+      setSuccess(`Report #${id} priority confirmed as ${priority}.`); setError("");
+    } catch (err) { setError(err.message || "Could not save the priority."); }
+  }
+  async function retrainModel() {
+    try {
+      const r = await retrainPriorityModel(token);
+      setPriorityModel(r);
+      setSuccess(`Priority model retrained on ${r.training_rows} reports (${r.confirmed_rows} confirmed by staff).`); setError("");
+    } catch (err) { setError(err.message || "Could not retrain the priority model."); }
+  }
   function loadEscalationData(accessToken) {
+    loadPriorityModel(accessToken);
     Promise.resolve().then(() => getResponseTargets(accessToken)).then(r => setTargets(Array.isArray(r) ? r : [])).catch(() => setTargets([]));
     Promise.resolve().then(() => getEscalations(accessToken)).then(r => setEscalations(Array.isArray(r) ? r : [])).catch(() => setEscalations([]));
   }
@@ -156,7 +175,7 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
   }
 
   return {
-    setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets,
+    setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, retrainModel,
     error, setError, success, setSuccess, busy,
     signIn, signOut, refresh, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, resetPassword, updateOwnPassword,
   };

@@ -20,6 +20,22 @@ function priorityExplanation(p) {
   return parts.join(" ");
 }
 
+/** Staff confirm or correct the priority; confirmed reports become training labels (feature 5). */
+function PriorityConfirm({issue, s}) {
+  const confirmed = issue.ai_analysis?.priority?.confirmed;
+  const [value, setValue] = useState(issue.priority || "Medium");
+  const label = confirmed ? "Update priority" : value === issue.priority ? "Confirm priority" : "Change priority";
+  return <div className="priority-confirm">
+    {confirmed
+      ? <p className="review-note">Priority confirmed as {confirmed.value} by {confirmed.by} on {formatDateTime(confirmed.at)}{confirmed.previous && confirmed.previous !== confirmed.value ? ` (was ${confirmed.previous})` : ""}. Confirmed reports are used when the model is retrained.</p>
+      : <p className="muted">Is this priority right? Confirming or correcting it helps the model learn from real reports.</p>}
+    <div className="inline-form">
+      <label className="inline-select">Priority<select value={value} onChange={e => setValue(e.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></label>
+      <button className="btn btn-secondary btn-sm" onClick={() => s.confirmPriorityOf(issue.id, value)}>{label}</button>
+    </div>
+  </div>;
+}
+
 /** An unreviewed possible duplicate (feature 7). */
 const possibleDuplicate = issue => (issue.ai_analysis?.duplicates?.matches?.length || 0) > 0 && !issue.ai_analysis.duplicates.review;
 
@@ -103,6 +119,7 @@ function TaskDrawer({issue, s, onClose, onResolve}) {
           <p className="prose">{priorityExplanation(ai.priority)}</p>
           {ai.priority.factors?.length > 0 && <ul className="reason-list">{ai.priority.factors.map(f => <li key={f}>{f}</li>)}</ul>}
         </>}
+        <PriorityConfirm key={`${issue.id}-${issue.priority}`} issue={issue} s={s}/>
         <DuplicatePanel issue={issue} s={s}/>
         <h3 className="section-title">Status history</h3>
         {!rows ? <div className="skeleton-line"/> : <>

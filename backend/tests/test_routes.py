@@ -272,4 +272,22 @@ class IssueApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/issues/escalations").status_code, 401)
         self.assertEqual(self.client.post("/issues/escalations/check").status_code, 401)
 
+    def test_staff_can_confirm_priority_and_admin_can_retrain(self):
+        headers = self.staff_session()
+        issue = self.client.post("/issues", json=self.payload(title="Blocked sink", description="The sink is blocked and drains slowly.")).json()
+        r = self.client.patch(f"/issues/{issue['id']}/priority", json={"priority": "High"}, headers=headers)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["priority"], "High")
+        confirmed = r.json()["ai_analysis"]["priority"]["confirmed"]
+        self.assertEqual((confirmed["value"], confirmed["previous"]), ("High", issue["priority"]))
+        summary = self.client.post("/issues/priority-model/retrain", headers=headers).json()
+        self.assertEqual(summary["confirmed_rows"], 1)
+        self.assertTrue(summary["available"])
+        self.assertEqual(self.client.get("/issues/priority-model", headers=headers).json()["confirmed_rows"], 1)
+
+    def test_priority_endpoints_require_staff(self):
+        issue = self.client.post("/issues", json=self.payload()).json()
+        self.assertEqual(self.client.patch(f"/issues/{issue['id']}/priority", json={"priority": "Low"}).status_code, 401)
+        self.assertEqual(self.client.post("/issues/priority-model/retrain").status_code, 401)
+
 if __name__=="__main__": unittest.main()

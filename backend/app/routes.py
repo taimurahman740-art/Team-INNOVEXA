@@ -14,12 +14,12 @@ from .models import Escalation, Issue, IssueStatusHistory, ResponseTarget, Staff
 from .schemas import (
     IssueCreate, ImageClassificationRequest, IssueRead, IssuePublicRead,
     IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead,
-    IssueAssignmentUpdate, DuplicateReview, StaffLogin, StaffBootstrap, StaffUserCreate,
+    IssueAssignmentUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
     StaffUserRead, StaffTokenRead, StaffSetupStatus,
     EscalationRead, ResponseTargetRead, ResponseTargetsUpdate,
 )
 from .image_recognition import classify_campus_image
-from .priority_model import predict_priority
+from .priority_model import get_model, predict_priority, retrain
 from .duplicates import OPEN_STATUSES, find_possible_duplicates
 from .analytics import response_time_stats
 from .escalation import run_check
@@ -296,7 +296,7 @@ def create_issue(payload: IssueCreate, db: Session = Depends(get_db)):
     risk_score, _, risk_reasons = assess_safety_risk(user_title, user_description)
     risk_score, risk_level, risk_reasons = merge_image_hazard_risk(risk_score, risk_reasons, analysis)
     rule_priority = suggest_priority(user_title, user_description) if has_user_text else ("High" if risk_score >= 5 else "Medium")
-    prediction = predict_priority(category, title, description, payload.location, risk_score, rule_priority)
+    prediction = predict_priority(category, title, description, payload.location, risk_score, rule_priority, (payload.building or "").strip() or None)
     # Safety floor first; otherwise a priority chosen by the reporter, otherwise the model.
     final_priority = "High" if risk_score >= 5 else (payload.priority or prediction["final"])
     prediction["reporter_choice"] = payload.priority
@@ -328,6 +328,37 @@ def _duplicate_check(db: Session, new: dict) -> dict:
         return {"method": "tfidf_text_cosine+image_feature_cosine", "matches": find_possible_duplicates(new, candidates), "review": None}
     except Exception as exc:  # the check is advisory; a failure must not lose the report
         return {"method": "unavailable", "matches": [], "review": None, "error": type(exc).__name__}
+
+
+@router.patch("/{issue_id}/priority", response_model=IssueRead)
+def confirm_priority(issue_id: int, payload: PriorityConfirm, user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    """Staff confirm or correct a report's priority. The decision becomes a human label for retraining."""
+    issue = db.get(Issue, issue_id)
+    if issue is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    if not _can_work(issue, user):
+        raise HTTPException(status_code=403, detail="This report is outside your assigned work.")
+    analysis = dict(issue.ai_analysis or {})
+    priority = dict(analysis.get("priority") or {"method": "none"})
+    priority["confirmed"] = {"value": payload.priority, "previous": issue.priority, "model_predicted": priority.get("predicted"),
+                             "by": user.email[:80], "at": datetime.now(timezone.utc).isoformat()}
+    analysis["priority"] = priority
+    issue.ai_analysis = analysis  # reassign so SQLAlchemy saves the JSON change
+    issue.priority = payload.priority
+    db.commit()
+    db.refresh(issue)
+    return issue
+
+
+@router.get("/priority-model")
+def priority_model_status(user: StaffUser = Depends(get_current_staff)):
+    return get_model().summary()
+
+
+@router.post("/priority-model/retrain")
+def retrain_priority_model(admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
+    """Rebuild the model from sample data, staff-confirmed reports and resolution history. Reads only."""
+    return retrain(db)
 
 
 @router.patch("/{issue_id}/duplicate-review", response_model=IssueRead)

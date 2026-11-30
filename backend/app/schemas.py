@@ -63,6 +63,8 @@ class IssueStatusUpdate(BaseModel):
     status: Status
     # Optional work note saved with the update (for example, what was repaired).
     resolution_note: str | None = Field(default=None, max_length=2000)
+class PriorityConfirm(BaseModel):
+    priority: Priority
 class DuplicateReview(BaseModel):
     decision: Literal["duplicate", "not_duplicate"]
     duplicate_of: int | None = Field(default=None, ge=1)

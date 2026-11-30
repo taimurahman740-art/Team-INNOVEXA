@@ -552,3 +552,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
 .stack-list dd{margin:0}
 @media(max-width:900px){.overview-hero{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.flow{flex-direction:column;align-items:stretch}.flow-arrow{transform:rotate(90deg);align-self:center}.stack-list div{grid-template-columns:minmax(0,1fr);gap:2px}}
+
+/* Priority confirmation and model card (feature 5) */
+.priority-confirm{display:grid;gap:10px;margin:6px 0 4px}
+.priority-confirm .inline-form{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.model-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin:0 0 12px}
+.model-facts div{background:var(--surface);padding:12px 14px}
+.model-facts dt{font-size:13px;color:var(--text-2)}
+.model-facts dd{margin:2px 0 0;font-size:16px;font-weight:600}
+@media(max-width:900px){.model-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}

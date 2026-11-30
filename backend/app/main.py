@@ -35,8 +35,12 @@ async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         ensure_default_targets(db)
     # Train the small priority model once at startup so the first report is not slowed down.
-    from .priority_model import get_model
-    get_model()
+    from .priority_model import get_model, retrain
+    try:
+        with SessionLocal() as db:
+            retrain(db)  # sample data + staff-confirmed reports + resolution history
+    except Exception:
+        get_model()  # database not ready: train on the sample data only
     yield
 
 app = FastAPI(title="INNOVEXA Smart Campus API", version="0.4.0", lifespan=lifespan)
