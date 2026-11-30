@@ -2,11 +2,11 @@ import {useEffect, useRef, useState} from "react";
 import {AlertTriangle, Building2, Camera, CheckCircle2, Copy, ImagePlus, Search, ShieldCheck, Sparkles, X} from "lucide-react";
 import {classifyImage, postIssue} from "./api.js";
 import {describeAnalysis, reportPayload} from "./reportForm.js";
+import {prepareImage} from "./imageResize.js";
 import {CATEGORIES, DEPARTMENT_BY_CATEGORY, categoryName} from "./ui.js";
 import {AiTag, CategoryTag, PriorityBadge, SeverityBadge, StatusBadge, StrengthIndicator} from "./components.jsx";
 
 const empty = {title: "", description: "", category: "", building: "", floor: "", room: "", equipment: "", image_data: null, image_analysis: null};
-const MAX_BYTES = 2 * 1024 * 1024;
 
 function AnalysisPanel({form, state, onUseCategory, onRemove}) {
   const r = form.image_analysis;
@@ -91,29 +91,29 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
 
   const textRequired = !form.image_data || !form.image_analysis || !!form.image_analysis.needs_more_info;
 
-  function handleFile(file) {
+  async function handleFile(file) {
     if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setError("Choose a PNG, JPEG or WEBP image."); return; }
-    if (file.size > MAX_BYTES) { setError("Choose an image smaller than 2 MB."); return; }
     setError("");
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const imageData = reader.result;
-      setForm(old => ({...old, image_data: imageData, image_analysis: null}));
-      setAnalysis({status: "loading", message: ""});
-      try {
-        const result = await classifyImage(imageData);
-        setForm(old => ({
-          ...old, image_analysis: result,
-          title: old.title || (result.needs_more_info ? "" : result.suggested_title || ""),
-          description: old.description || (result.needs_more_info ? "" : result.suggested_description || ""),
-        }));
-        setAnalysis(describeAnalysis(result));
-      } catch (err) {
-        setAnalysis({status: "unavailable", message: `${err.message || "Image recognition is unavailable."} Describe the issue and choose a category instead.`});
-      }
-    };
-    reader.readAsDataURL(file);
+    let imageData;
+    try {
+      imageData = await prepareImage(file);
+    } catch (err) {
+      setError(err.message);
+      return;
+    }
+    setForm(old => ({...old, image_data: imageData, image_analysis: null}));
+    setAnalysis({status: "loading", message: ""});
+    try {
+      const result = await classifyImage(imageData);
+      setForm(old => ({
+        ...old, image_analysis: result,
+        title: old.title || (result.needs_more_info ? "" : result.suggested_title || ""),
+        description: old.description || (result.needs_more_info ? "" : result.suggested_description || ""),
+      }));
+      setAnalysis(describeAnalysis(result));
+    } catch (err) {
+      setAnalysis({status: "unavailable", message: `${err.message || "Image recognition is unavailable."} Describe the issue and choose a category instead.`});
+    }
   }
 
   async function submit(e) {
@@ -151,8 +151,8 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
                     <span className="dropzone-icon"><ImagePlus size={24} aria-hidden="true"/></span>
                     <strong>Attach a photo</strong>
                     <span>A clear photo can be enough on its own. INNOVEXA suggests the issue, hazard, priority and department for you to review.</span>
-                    <span className="dropzone-hint"><Camera size={14} aria-hidden="true"/>PNG, JPEG or WEBP, up to 2 MB</span>
-                    <input className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { handleFile(e.target.files?.[0]); e.target.value = ""; }}/>
+                    <span className="dropzone-hint"><Camera size={14} aria-hidden="true"/>Any photo size. Large photos are shrunk automatically</span>
+                    <input className="visually-hidden" type="file" accept="image/*" onChange={e => { handleFile(e.target.files?.[0]); e.target.value = ""; }}/>
                   </label>
                 : <AnalysisPanel form={form} state={analysis}
                     onUseCategory={c => setForm(old => ({...old, category: c}))}
