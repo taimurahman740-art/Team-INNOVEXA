@@ -561,3 +561,92 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
 .model-facts dt{font-size:13px;color:var(--text-2)}
 .model-facts dd{margin:2px 0 0;font-size:16px;font-weight:600}
 @media(max-width:900px){.model-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* =====================================================================
+   Visual refresh (styling only; no layout, text or behaviour changes).
+   Idea: a "blueprint" look for a campus-facilities product. One bold
+   element (the overview banner), quieter depth and polish everywhere else.
+   Remove this block to return to the previous look.
+   ===================================================================== */
+:root{
+  --blueprint:linear-gradient(135deg,#0B1728 0%,#14243A 45%,#1E3A8A 100%);
+  --grid-lines:repeating-linear-gradient(0deg,rgba(255,255,255,.055) 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,rgba(255,255,255,.055) 0 1px,transparent 1px 28px);
+  --lift:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.18);
+  --lift-strong:0 2px 4px rgba(15,23,42,.05),0 18px 40px -18px rgba(15,23,42,.28);
+  --ai-grad:linear-gradient(135deg,#2563EB,#7C3AED);
+}
+
+/* Canvas: a faint blue morning light at the top instead of flat grey */
+body{background:radial-gradient(1200px 420px at 30% -120px,rgba(37,99,235,.10),transparent 70%),radial-gradient(900px 380px at 100% 0,rgba(124,58,237,.06),transparent 70%),var(--bg);background-attachment:fixed}
+
+/* Sidebar: deeper navy with a soft glow behind the brand */
+.sidebar{background:radial-gradient(260px 200px at 20% 0,rgba(59,130,246,.22),transparent 70%),linear-gradient(180deg,#14243A 0%,#0B1728 100%)}
+.brand-mark{background:linear-gradient(135deg,#3B82F6,#2563EB 55%,#1D4ED8);box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 8px 20px -6px rgba(59,130,246,.75)}
+.nav-link{transition:background-color .15s,color .15s}
+.nav-link.active{background:linear-gradient(90deg,rgba(59,130,246,.32),rgba(59,130,246,.08));box-shadow:inset 3px 0 0 #60A5FA}
+.nav-link.active svg{color:#93C5FD}
+.safety-note{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:var(--r);padding:10px}
+
+/* Page title */
+.page-title h1{font-size:24px;letter-spacing:-.02em}
+
+/* Panels and strips: softer corners and gentle elevation */
+.panel,.metrics,.table-wrap{border-color:#E6EBF2}
+.panel{border-radius:14px;box-shadow:var(--lift)}
+.metrics{border-radius:14px;box-shadow:var(--lift)}
+.metric{background:linear-gradient(180deg,#FFFFFF,#FAFBFE);transition:background-color .15s}
+.metric-value{font-size:30px;letter-spacing:-.03em}
+.metric-label{color:#5B6B82}
+
+/* The one bold element: the overview banner as a blueprint */
+.welcome{position:relative;overflow:hidden;padding:30px 32px;border:0;border-radius:16px;color:#fff;background:var(--grid-lines),radial-gradient(420px 220px at 88% 30%,rgba(96,165,250,.35),transparent 70%),var(--blueprint);box-shadow:var(--lift-strong)}
+.welcome h2{font-size:24px;line-height:1.25;letter-spacing:-.02em;color:#fff}
+.welcome p{color:#C7D7EE;font-size:15px}
+.welcome .btn-secondary{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.28);color:#fff;backdrop-filter:blur(4px)}
+.welcome .btn-secondary:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.45)}
+.welcome .btn-primary{background:#fff;color:#1E3A8A;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}
+.welcome .btn-primary:hover:not(:disabled){background:#EFF4FF}
+
+/* Buttons */
+.btn-primary{background:linear-gradient(180deg,#3B82F6,#2563EB);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 16px -8px rgba(37,99,235,.8)}
+.btn-primary:hover:not(:disabled){background:linear-gradient(180deg,#2F76F0,#1D4ED8)}
+.btn-secondary{box-shadow:0 1px 2px rgba(15,23,42,.05)}
+
+/* Tables: clearer rows */
+.table th{background:#F7F9FC}
+.table tbody tr:hover td{background:#F5F8FF}
+.cell-id{color:var(--blue);font-weight:600}
+
+/* Badges: in-progress gets the brand gradient */
+.badge-status-in-progress{background:linear-gradient(135deg,#3B82F6,#2563EB)}
+
+/* AI: one gradient (blue to violet) marks every AI result */
+.ai-panel{border:1.5px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--ai-grad) border-box;box-shadow:0 12px 32px -18px rgba(91,33,182,.45)}
+.ai-title svg{color:#7C3AED}
+.dropzone{background:linear-gradient(180deg,#FAFBFF,#F3F6FD);border-color:#C7D2FE}
+.dropzone-icon{background:var(--ai-grad);border:0;color:#fff;box-shadow:0 10px 22px -10px rgba(91,33,182,.7)}
+
+/* Dialogs, drawers, popovers, toasts */
+.dialog-backdrop,.drawer-backdrop{backdrop-filter:blur(3px)}
+.dialog{border-radius:16px}
+.popover{border-radius:12px;box-shadow:var(--lift-strong)}
+.toast{background:linear-gradient(135deg,#14243A,#0B1728);border:1px solid rgba(255,255,255,.08)}
+
+/* Staff sign-in card */
+.auth-card{box-shadow:var(--lift-strong)}
+.auth-icon{background:var(--blueprint);color:#93C5FD}
+
+/* One quiet entrance when a page opens */
+@media (prefers-reduced-motion:no-preference){
+  .main > *{animation:rise-in .32s ease-out both}
+  .main > *:nth-child(2){animation-delay:.03s}
+  .main > *:nth-child(3){animation-delay:.06s}
+  .main > *:nth-child(4){animation-delay:.09s}
+  @keyframes rise-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+
+/* Small screens: keep the banner comfortable */
+@media (max-width:640px){
+  .welcome{padding:22px 20px}
+  .welcome h2{font-size:20px}
+}
