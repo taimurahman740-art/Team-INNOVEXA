@@ -94,7 +94,7 @@ class IssueApiTests(unittest.TestCase):
         self.assertNotIn("description",item);self.assertNotIn("location",item);self.assertNotIn("image_data",item)
     def test_image_classification_validation_and_provider_error(self):
         invalid=self.client.post("/issues",json=self.payload(image_data="not-an-image"));self.assertEqual(invalid.status_code,422)
-        with patch.dict(os.environ,{"HF_TOKEN":""}):
+        with patch.dict(os.environ,{"HF_TOKEN":"","GEMINI_API_KEY":""}):
             response=self.client.post("/issues/image-classification",json={"image_data":"data:image/png;base64,iVBORw0KGgo="})
         self.assertEqual(response.status_code,503)
     def test_high_risk_report_cannot_be_downgraded(self):
@@ -106,7 +106,7 @@ class IssueApiTests(unittest.TestCase):
 
 
     def test_image_classification_rejects_invalid_image_before_provider_call(self):
-        with patch.dict(os.environ, {"HF_TOKEN": "test-token"}):
+        with patch.dict(os.environ, {"HF_TOKEN": "test-token", "GEMINI_API_KEY": ""}):
             with patch("app.routes.analyse_photo") as classify:
                 response = self.client.post(
                     "/issues/image-classification",
@@ -117,7 +117,7 @@ class IssueApiTests(unittest.TestCase):
 
     def test_image_classification_passes_image_and_type(self):
         image_data = "data:image/png;base64,iVBORw0KGgo="
-        with patch.dict(os.environ, {"HF_TOKEN": "test-token"}):
+        with patch.dict(os.environ, {"HF_TOKEN": "test-token", "GEMINI_API_KEY": ""}):
             with patch(
                 "app.routes.analyse_photo",
                 return_value={"category": "Electrical", "score": 0.91, "model": "custom/test-model"},
@@ -127,7 +127,7 @@ class IssueApiTests(unittest.TestCase):
                     json={"image_data": image_data},
                 )
         self.assertEqual(response.status_code, 200)
-        classify.assert_called_once_with(bytes.fromhex("89504e470d0a1a0a"), "test-token", "image/png")
+        classify.assert_called_once_with(bytes.fromhex("89504e470d0a1a0a"), "test-token", "image/png", gemini_key="")
 
     def test_image_provider_failure_returns_safe_fallback_message(self):
         secret = "hf-test-secret-must-not-leak"
@@ -143,6 +143,16 @@ class IssueApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 502)
         self.assertIn("choose a category manually", response.json()["detail"])
         self.assertNotIn(secret, response.text)
+
+    def test_gemini_key_alone_enables_photo_analysis_and_is_hidden_in_logs(self):
+        secret = "AIza-test-secret"
+        with patch.dict(os.environ, {"HF_TOKEN": "", "GEMINI_API_KEY": secret}):
+            with patch("app.routes.analyse_photo", side_effect=RuntimeError(f"bad key {secret}")) as classify:
+                with self.assertLogs("app.routes", level="WARNING") as logs:
+                    response = self.client.post("/issues/image-classification", json={"image_data": "data:image/png;base64,iVBORw0KGgo="})
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(classify.call_args.kwargs["gemini_key"], secret)
+        self.assertFalse(any(secret in line for line in logs.output))
 
     def test_image_provider_failure_log_hides_token(self):
         secret = "hf-test-secret-must-not-leak"

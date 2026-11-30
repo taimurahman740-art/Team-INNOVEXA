@@ -64,7 +64,12 @@ The model's most common error is predicting Low for a Medium report.
 
 ## Photo analysis (features 1 and 6)
 
-**Model:** a vision-language model on Hugging Face Inference Providers, used zero-shot (no training on campus photos). The backend tries `google/gemma-4-26B-A4B-it`, then `Qwen/Qwen3-VL-8B-Instruct`, then `Qwen/Qwen2.5-VL-7B-Instruct`, and uses the first that answers. Override the list with the `HF_VISION_MODELS` environment variable (comma-separated). It uses the same `HF_TOKEN`; a fine-grained token needs the "Make calls to Inference Providers" permission, and calls use the account's Inference Providers credits.
+**Model:** a vision-language model used zero-shot (no training on campus photos), tried in this order:
+
+1. Google Gemini, if `GEMINI_API_KEY` is set (a free key from Google AI Studio works): `gemini-2.5-flash-lite`, then `gemini-3.1-flash-lite`, then `gemini-2.5-flash`. Override with `GEMINI_MODELS`. On the free tier Google may use the requests to improve its products, so do not send private photos.
+2. Hugging Face Inference Providers, if `HF_TOKEN` is set: `google/gemma-4-26B-A4B-it`, then `Qwen/Qwen3-VL-8B-Instruct`. Override with `HF_VISION_MODELS`. These use the account's Inference Providers credits; a free account gets only a small monthly amount, and once it is used up every request fails with HTTP 402.
+
+Photos are resized to at most 1024 px before sending. If every model fails, the API log line "Image recognition failed" lists each model's reason (keys redacted).
 
 **Why not CLIP any more:** the app first used CLIP (`openai/clip-vit-large-patch14`). Hugging Face stopped hosting CLIP and every other zero-shot image-classification model on its inference providers, so every photo request failed with "Image recognition is temporarily unavailable". The CLIP code is kept and can be switched back on with `IMAGE_ANALYSIS_BACKEND=clip` if a self-hosted CLIP endpoint is available.
 

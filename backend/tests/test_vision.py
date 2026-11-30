@@ -130,5 +130,73 @@ class VisionModelTests(unittest.TestCase):
             self.assertIn(f"- {key}:", prompt)
 
 
+class FakeResponse:
+    def __init__(self, status, payload):
+        self.status_code, self._payload = status, payload
+        self.text = json.dumps(payload)
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            err = RuntimeError(f"HTTP {self.status_code}")
+            err.response = self
+            raise err
+
+    def json(self):
+        return self._payload
+
+
+def gemini_ok(answer):
+    return FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "thinking...", "thought": True}, {"text": json.dumps(answer)}]}}]})
+
+
+class GeminiTests(unittest.TestCase):
+    def setUp(self):
+        os.environ.pop("GEMINI_MODELS", None)
+        os.environ.pop("IMAGE_ANALYSIS_BACKEND", None)
+        self.calls = []
+
+    def post(self, responses):
+        def fake_post(url, json, headers, timeout):
+            self.calls.append((url, headers))
+            return responses.pop(0)
+        return mock.patch("httpx.post", fake_post)
+
+    def test_gemini_is_used_first_and_key_goes_in_header(self):
+        answer = {"category": "Safety", "match": "strong", "hazard": "fire_smoke", "hazard_visible": "clear", "seen": "A building on fire"}
+        with self.post([gemini_ok(answer)]):
+            result = ir.analyse_photo(b"img", "hf-token", gemini_key="g-key")
+        self.assertEqual(result["model"], ir.DEFAULT_GEMINI_MODELS[0])
+        self.assertEqual(result["hazard"]["key"], "fire_smoke")
+        url, headers = self.calls[0]
+        self.assertNotIn("g-key", url)
+        self.assertEqual(headers["x-goog-api-key"], "g-key")
+
+    def test_next_gemini_model_after_quota_error(self):
+        answer = {"category": "Plumbing", "match": "possible", "hazard": "none", "hazard_visible": "none"}
+        with self.post([FakeResponse(429, {"error": {"message": "quota"}}), gemini_ok(answer)]):
+            result = ir.analyse_photo(b"img", None, gemini_key="g-key")
+        self.assertEqual(result["model"], ir.DEFAULT_GEMINI_MODELS[1])
+
+    def test_falls_back_to_hugging_face_when_gemini_fails(self):
+        FakeClient.answers = {ir.DEFAULT_VISION_MODELS[0]: {"category": "IT", "match": "strong", "hazard": "none", "hazard_visible": "none"}}
+        failures = [FakeResponse(500, {"error": "down"}) for _ in ir.DEFAULT_GEMINI_MODELS]
+        with self.post(failures), mock.patch.object(ir, "InferenceClient", FakeClient):
+            result = ir.analyse_photo(b"img", "hf-token", gemini_key="g-key")
+        self.assertEqual(result["model"], ir.DEFAULT_VISION_MODELS[0])
+
+    def test_error_lists_gemini_and_hugging_face_reasons(self):
+        FakeClient.answers = {m: RuntimeError("402 credits") for m in ir.DEFAULT_VISION_MODELS}
+        failures = [FakeResponse(403, {"error": {"message": "API key not valid"}}) for _ in ir.DEFAULT_GEMINI_MODELS]
+        with self.post(failures), mock.patch.object(ir, "InferenceClient", FakeClient):
+            with self.assertRaises(RuntimeError) as ctx:
+                ir.analyse_photo(b"img", "hf-token", gemini_key="g-key")
+        self.assertIn("API key not valid", str(ctx.exception))
+        self.assertIn("402 credits", str(ctx.exception))
+
+    def test_no_keys_raises(self):
+        with self.assertRaises(RuntimeError):
+            ir.analyse_photo(b"img", None, gemini_key=None)
+
+
 if __name__ == "__main__":
     unittest.main()

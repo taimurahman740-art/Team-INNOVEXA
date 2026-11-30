@@ -16,7 +16,7 @@ const FEATURES = [
 
 const MODELS = [
   {name: "Text classifier", method: "Multinomial Naive Bayes", data: "14 paraphrased Tongmyong board posts and starter phrases", result: "24 of 30 synthetic hold-out reports matched (macro F1 0.84)", limit: "Synthetic hold-out set, not real-world accuracy"},
-  {name: "Photo analysis", method: "Zero-shot vision-language model (Gemma 4, Qwen-VL as fallback)", data: "No training; fixed list of categories and hazards in the prompt", result: "Uncertain photos ask for a description instead of guessing", limit: "Not tuned on campus photos; staff confirm every hazard"},
+  {name: "Photo analysis", method: "Zero-shot vision-language model (Google Gemini; Hugging Face Gemma 4 / Qwen3-VL as backup)", data: "No training; fixed list of categories and hazards in the prompt", result: "Uncertain photos ask for a description instead of guessing", limit: "Not tuned on campus photos; staff confirm every hazard"},
   {name: "Priority prediction", method: "Random Forest, 200 trees", data: "44 labelled sample reports (30 synthetic), plus staff-confirmed reports and resolution history as they accumulate", result: "Accuracy 0.67 vs 0.64 for keyword rules; missed 40 vs 60 High reports of 110 held out", limit: "Tiny, mostly synthetic data; a baseline, not validated"},
   {name: "Duplicate detection", method: "TF-IDF and image-feature cosine similarity", data: "Calibrated on hand-made report and photo pairs", result: "Duplicates 0.27–0.52 vs different 0.00–0.04 (text); same scene 0.71 vs different 0.17 (photo)", limit: "Photo check finds the same scene, not the same kind of fault"},
   {name: "Escalation", method: "Rule engine with configurable targets", data: "Report timestamps and status history", result: "Overdue detection and alerts verified by automated tests", limit: "Runs when staff use the app (no background scheduler on the free hosting tier)"},
@@ -26,7 +26,7 @@ const STACK = [
   ["Frontend", "React 18, Vite 5, installable PWA with offline notice"],
   ["Backend", "Python, FastAPI, SQLAlchemy"],
   ["Database", "Neon PostgreSQL"],
-  ["Machine learning", "scikit-learn, Hugging Face Inference Providers (vision-language model), Pillow"],
+  ["Machine learning", "scikit-learn, Google Gemini API and Hugging Face Inference Providers (vision-language models), Pillow"],
   ["Hosting", "Render (web service and static site)"],
   ["Quality", "GitHub Actions on every push: 122 backend tests, 19 frontend tests, model evaluations, production build"],
 ];
