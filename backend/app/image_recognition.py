@@ -36,16 +36,48 @@ CANDIDATE_LABELS = {
 }
 
 # key -> (prompt, human label, risk points added to the safety score, default category)
-# Suggested severity per hazard (a triage suggestion, confirmed by staff on site).
-HAZARD_SEVERITY = {"fire_smoke": "High", "flooding": "High", "exposed_wiring": "High", "structural_crack": "Medium", "water_pooling": "Medium", "broken_glass": "Medium"}
+# Natural and man-made hazards a campus can face. Severity is a triage suggestion,
+# confirmed by staff on site. EMERGENCY_HAZARDS also tell the reporter to call for help.
 HAZARDS = {
-    "fire_smoke": ("a photo of fire, flames or thick smoke inside or around a building", "Fire or smoke", 5, "Safety"),
+    # Natural hazards
+    "fire_smoke": ("a photo of fire, flames or thick smoke inside or around a building, including wildfire", "Fire or smoke", 5, "Safety"),
     "flooding": ("a photo of flooding, with deep or widespread water covering ground, roads, buildings or rooms", "Flooding", 5, "Safety"),
+    "earthquake_damage": ("a photo of earthquake damage such as rubble, toppled walls, fallen shelves or a badly damaged building", "Earthquake damage", 5, "Safety"),
+    "landslide": ("a photo of a landslide, mudslide, rockfall or sinkhole near buildings, paths or roads", "Landslide, rockfall or sinkhole", 5, "Safety"),
+    "storm_damage": ("a photo of storm or wind damage such as fallen trees or branches, torn roofs or scattered debris", "Storm or wind damage", 3, "Safety"),
+    "snow_ice": ("a photo of snow or ice on walkways, stairs, ramps or roofs, or large icicles", "Snow or ice", 2, "Safety"),
+    # Man-made hazards
+    "gas_chemical": ("a photo of a gas or chemical hazard such as a leaking gas cylinder, spilled chemicals or hazardous material containers", "Gas or chemical hazard", 5, "Safety"),
     "exposed_wiring": ("a photo of exposed or bare electrical wires hanging out of a wall, ceiling or socket", "Exposed electrical wiring", 5, "Electrical"),
-    "water_pooling": ("a photo of a puddle of standing water pooling on an indoor floor", "Water pooling on the floor", 2, "Plumbing"),
+    "electrical_burn": ("a photo of sparks, scorch marks, melted plastic or burn damage on sockets, switches, panels or cables", "Sparking or burnt electrical equipment", 5, "Electrical"),
+    "water_electrical": ("a photo of water leaking onto lights, sockets, switches or electrical equipment", "Water near electrical equipment", 5, "Electrical"),
+    "collapse": ("a photo of a collapsed or partly fallen ceiling, wall, floor or fallen ceiling panels", "Collapsed ceiling, wall or floor", 5, "Facility"),
+    "blocked_exit": ("a photo of a blocked or locked emergency exit, fire door or evacuation route", "Blocked emergency exit", 5, "Safety"),
+    "fire_equipment": ("a photo of a missing, damaged or blocked fire extinguisher, fire alarm, hose or sprinkler", "Fire safety equipment missing or damaged", 5, "Safety"),
     "structural_crack": ("a photo of a large crack running through a concrete wall, ceiling or floor", "Structural crack", 3, "Facility"),
+    "falling_object": ("a photo of something that could fall from height such as hanging ceiling tiles, loose panels or unsecured shelves", "Object that could fall", 3, "Facility"),
+    "construction_hazard": ("a photo of unguarded construction work, an open trench, pit or manhole, or unsafe scaffolding", "Unguarded hole or construction hazard", 3, "Safety"),
+    "sharps_biohazard": ("a photo of discarded needles, syringes, blood or other biohazard waste", "Needles or biohazard waste", 3, "Cleaning"),
+    "vehicle_accident": ("a photo of a vehicle crash or a damaged vehicle on a campus road or car park", "Vehicle accident", 3, "Safety"),
+    "water_pooling": ("a photo of a puddle of standing water pooling on an indoor floor", "Water pooling on the floor", 2, "Plumbing"),
     "broken_glass": ("a photo of a broken or shattered glass window, door or glass pieces on the floor", "Broken glass", 2, "Safety"),
+    "fall_hazard": ("a photo of a trip or fall hazard such as damaged stairs, loose handrails, holes or badly uneven floor", "Trip or fall hazard", 2, "Safety"),
+    "mould": ("a photo of mould or damp growth on walls, ceilings or windows", "Mould or damp", 2, "Facility"),
 }
+NATURAL_HAZARDS = {"fire_smoke", "flooding", "earthquake_damage", "landslide", "storm_damage", "snow_ice"}
+EMERGENCY_HAZARDS = {"fire_smoke", "flooding", "earthquake_damage", "landslide", "gas_chemical", "collapse"}
+HAZARD_SEVERITY = {key: ("High" if points >= 5 else "Medium") for key, (_p, _l, points, _c) in HAZARDS.items()}
+
+
+def hazard_info(key: str, score: float) -> dict:
+    _, label, points, _ = HAZARDS[key]
+    return {
+        "key": key, "label": label, "score": score, "risk_points": points,
+        "type": "natural" if key in NATURAL_HAZARDS else "man-made",
+        "emergency": key in EMERGENCY_HAZARDS,
+    }
+
+
 NO_HAZARD_PROMPT = "a photo of an ordinary campus scene with no visible hazard"
 
 SUGGESTED_TITLES = {
@@ -104,8 +136,7 @@ def interpret_predictions(category_predictions, hazard_predictions, model: str) 
         top_prompt, top_score = _pairs(hazard_predictions)[0]
         key = prompt_to_hazard.get(top_prompt)
         if key and top_score >= HAZARD_MIN_SCORE:
-            _, label, points, _ = HAZARDS[key]
-            hazard = {"key": key, "label": label, "score": round(top_score, 4), "risk_points": points}
+            hazard = hazard_info(key, round(top_score, 4))
 
     category = best_category
     uncertain = best_score < CATEGORY_MIN_SCORE or margin < CATEGORY_MIN_MARGIN or best_category == "Other"
@@ -205,11 +236,11 @@ def build_vision_prompt() -> str:
     return (
         "You help route campus maintenance reports. Look at the photo and answer with JSON only, no other text.\n"
         "Categories (pick exactly one key):\n" f"{categories}\n"
-        "Hazards (pick one key only if it is actually visible, otherwise \"none\"):\n" f"{hazards}\n"
+        "Hazards, natural and man-made (list only hazards that are actually visible, most dangerous first, at most 3):\n" f"{hazards}\n"
         "JSON format:\n"
         '{"category": "<category key>", "match": "strong" | "possible" | "unclear", '
         '"alternatives": ["<up to 2 other plausible category keys>"], '
-        '"hazard": "<hazard key or none>", "hazard_visible": "clear" | "possible" | "none", '
+        '"hazards": [{"key": "<hazard key>", "visible": "clear" | "possible"}], '
         '"seen": "<what is visible, at most 12 words>"}\n'
         'Use "unclear" when the photo does not clearly show a campus maintenance problem. Do not guess.'
     )
@@ -229,12 +260,20 @@ def interpret_vision_answer(answer: dict, model: str) -> dict:
     match = str(answer.get("match", "unclear")).lower()
     valid_category = category in CANDIDATE_LABELS
 
-    hazard = None
-    hazard_key = answer.get("hazard")
-    visible = str(answer.get("hazard_visible", "none")).lower()
-    if hazard_key in HAZARDS and visible in HAZARD_WEIGHT:
-        _, label, points, _ = HAZARDS[hazard_key]
-        hazard = {"key": hazard_key, "label": label, "score": HAZARD_WEIGHT[visible], "risk_points": points}
+    found = []
+    raw = answer.get("hazards")
+    if not isinstance(raw, list):  # older single-hazard answer format
+        raw = [{"key": answer.get("hazard"), "visible": answer.get("hazard_visible", "none")}]
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        key, visible = item.get("key"), str(item.get("visible", "none")).lower()
+        if key in HAZARDS and visible in HAZARD_WEIGHT and key not in [h["key"] for h in found]:
+            found.append(hazard_info(key, HAZARD_WEIGHT[visible]))
+    # The most dangerous hazard leads (risk points, then the model's own order).
+    found.sort(key=lambda h: -h["risk_points"])
+    hazard = found[0] if found else None
+    other_hazards = found[1:3]
 
     uncertain = not valid_category or match not in MATCH_WEIGHT or category == "Other"
     if uncertain and hazard:
@@ -258,6 +297,7 @@ def interpret_vision_answer(answer: dict, model: str) -> dict:
         "category_scores": category_scores or None,
         "top_categories": [{"category": c, "score": s} for c, s in ranked[:3]],
         "hazard": hazard,
+        "other_hazards": other_hazards,
         "needs_more_info": uncertain,
         "requires_human_review": True,
         "suggested_title": None,
@@ -289,7 +329,12 @@ def interpret_vision_answer(answer: dict, model: str) -> dict:
         f"Photo report. The image appears to show {seen[:1].lower() + seen[1:]}. "
         "This text was suggested automatically from the photo and should be checked by the reporter and staff."
     )
+    if other_hazards:
+        result["suggested_description"] = result["suggested_description"].replace(
+            ". This text was suggested", f". Other possible hazards: {', '.join(h['label'].lower() for h in other_hazards)}. This text was suggested", 1)
     result["message"] = "Suggested from the photo. Please review before submitting."
+    if any(h["emergency"] for h in found):
+        result["message"] = "Possible emergency. If anyone is in danger, call 119 or campus security now, then finish this report."
     return result
 
 

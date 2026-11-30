@@ -137,6 +137,8 @@ def classify_issue(title: str, description: str) -> tuple[str, float]:
 SAFETY_EMERGENCY_REASONS = {
     "Possible fire, smoke, gas or explosion",
     "Fire protection or emergency equipment unavailable",
+    "Possible natural disaster damage",
+    "Possible chemical or hazardous material",
 }
 
 def suggest_category(title: str, description: str) -> str:
@@ -209,6 +211,26 @@ def assess_safety_risk(title: str, description: str) -> tuple[int, str, list[str
          5, "Blocked emergency exit or evacuation route"),
         (r"\b(loose handrail|loose railing|broken handrail|missing handrail)\b",
          2, "Potential fall hazard"),
+        # Natural hazards
+        (r"\b(earthquake|aftershock|landslide|mudslide|rockfall|rock fall|sinkhole|typhoon|tornado|tsunami|flash flood|severe flooding|(?:building|room|basement|campus|road) (?:is |was )?(?:flooded|under water|underwater)|wildfire|forest fire)\b",
+         5, "Possible natural disaster damage"),
+        (r"\b(fallen tree|tree (?:has |had )?fallen|tree fell|fallen branch(?:es)?|storm damage|wind damage|roof (?:was |is )?(?:blown|torn) off|hail damage|lightning strike|struck by lightning)\b",
+         3, "Storm or wind damage"),
+        (r"\b(icy|black ice|ice on (?:the )?(?:stairs|steps|path|walkway|road|ramp)|snow on (?:the )?(?:stairs|steps|path|walkway|ramp)|icicles?)\b",
+         2, "Slippery snow or ice"),
+        # Man-made hazards
+        (r"\b(chemical spill|chemical leak|spilled chemicals?|toxic (?:fumes|smell|spill|gas)|hazardous (?:material|materials|waste|chemical)|acid spill|gas cylinder (?:is )?(?:leaking|damaged))\b",
+         5, "Possible chemical or hazardous material"),
+        (r"\b(open manhole|open trench|open pit|unguarded (?:hole|pit|trench|edge)|uncovered manhole|scaffolding (?:is )?(?:loose|unsafe|collapsing|falling))\b",
+         3, "Unguarded hole or construction hazard"),
+        (r"\b(used needles?|discarded needles?|syringes?|sharps|biohazard|blood spill)\b",
+         3, "Sharps or biohazard waste"),
+        (r"\b(car crash|car accident|vehicle (?:crash|accident)|hit by a (?:car|vehicle)|collision in (?:the )?(?:car park|parking lot))\b",
+         3, "Vehicle accident"),
+        (r"\b(ceiling tiles? (?:is |are )?(?:hanging|loose|about to fall)|could fall on|might fall on|loose panel)\b",
+         3, "Object that could fall"),
+        (r"\b(black mou?ld|mou?ld (?:on|growing)|damp patch|damp walls?)\b",
+         2, "Mould or damp"),
     ]
     score = 0
     reasons = []
@@ -235,7 +257,7 @@ def routing_reason(category: str, source: str) -> str:
     """Plain-language explanation shown to staff and students."""
     origin = {
         "user": "chosen by the reporter",
-        "safety_override": "safety keywords (fire, smoke or gas) override the model",
+        "safety_override": "emergency keywords (fire, smoke, gas, chemicals or a natural disaster) override the model",
         "text": "predicted from the written description",
         "image": "predicted from the photo",
         "image+text": "predicted from the photo and the description together",
@@ -297,5 +319,8 @@ def merge_image_hazard_risk(score: int, reasons: list[str], image_analysis: dict
     if hazard and hazard.get("risk_points"):
         score = min(10, score + int(hazard["risk_points"]))
         reasons.append(f"Photo may show {hazard['label'].lower()} (AI suggestion, staff must confirm)")
+    for other in (image_analysis or {}).get("other_hazards") or []:
+        # Listed for staff; only the most dangerous hazard adds points, so one photo cannot stack risk.
+        reasons.append(f"Photo may also show {other['label'].lower()} (AI suggestion, staff must confirm)")
     level = "High" if score >= 5 else "Moderate" if score >= 2 else "Low"
     return score, level, reasons
