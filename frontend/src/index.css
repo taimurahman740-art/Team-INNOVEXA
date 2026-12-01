@@ -53,7 +53,7 @@ img{max-width:100%;display:block}
 .safety-note svg{flex:none;color:#FCA5A5;margin-top:2px}
 .team-chip{display:flex;align-items:center;gap:10px}
 .team-avatar{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r);background:var(--blue);color:#fff;font-size:12px;font-weight:700}
-.team-chip .team-avatar{color:#fff}
+.team-chip .team-avatar{display:grid;place-items:center;color:#fff}
 .team-chip b{display:block;color:#fff;font-size:13px;font-weight:600}
 .team-chip span{display:block;font-size:12px;color:var(--navy-muted)}
 
@@ -568,93 +568,137 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
 @media(max-width:900px){.model-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* =====================================================================
-   Visual refresh (styling only; no layout, text or behaviour changes).
-   Idea: a "blueprint" look for a campus-facilities product. One bold
-   element (the overview banner), quieter depth and polish everywhere else.
-   Remove this block to return to the previous look.
+   Theme: campus safety signage (styling only; no layout, text or behaviour changes).
+   INNOVEXA looks like a building's own safety and wayfinding signs: white sign panels
+   on a concrete wall, ISO 7010 safety colours with one meaning each, sign lettering
+   (Anton) for titles. The one bold element is the hazard-tape banner on the overview.
+   Remove this block to return to the plain design system above.
    ===================================================================== */
 :root{
-  --blueprint:linear-gradient(135deg,#0B1728 0%,#14243A 45%,#1E3A8A 100%);
-  --grid-lines:repeating-linear-gradient(0deg,rgba(255,255,255,.055) 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,rgba(255,255,255,.055) 0 1px,transparent 1px 28px);
-  --lift:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.18);
-  --lift-strong:0 2px 4px rgba(15,23,42,.05),0 18px 40px -18px rgba(15,23,42,.28);
-  --ai-grad:linear-gradient(135deg,#2563EB,#7C3AED);
+  /* Signage palette */
+  --ink:#15191E; --ink-2:#2A3038; --concrete:#E4E6E1; --concrete-2:#D5D8D1;
+  --safety-yellow:#FFC72C; --safety-yellow-deep:#F2B300;
+  --signal-red:#C8102E; --safe-green:#00704A; --info-blue:#0057B8;
+  /* Map the design system onto it */
+  --navy:var(--ink); --navy-deep:#0D1014; --navy-line:#2E353E; --navy-text:#E8EAE5; --navy-muted:#A3AAA0;
+  --blue:var(--info-blue); --blue-hover:#00489A; --blue-50:#EAF1FB; --blue-100:#CFE0F5;
+  --bg:var(--concrete); --surface:#FFFFFF; --subtle:#F3F4F1;
+  --text:var(--ink); --text-2:#4E5560; --border:#CDD1CA; --border-strong:#A9AEA6;
+  --critical:var(--signal-red); --critical-text:#A50D25; --critical-bg:#FCECEE;
+  --success:var(--safe-green); --success-text:#00613F; --success-bg:#E6F3EC;
+  --warning:#E08A00; --warning-text:#8A5200; --warning-bg:#FFF6DD;
+  --r-sm:3px; --r:5px; --r-lg:7px;
+  --focus:0 0 0 3px var(--safety-yellow),0 0 0 5px var(--ink);
+  --hazard:repeating-linear-gradient(-45deg,var(--safety-yellow) 0 14px,var(--ink) 14px 28px);
+  --sign-shadow:0 1px 0 rgba(21,25,30,.08),0 2px 0 rgba(21,25,30,.04);
+  font-family:"Fira Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-feature-settings:normal;
 }
+body{background:var(--concrete)}
+.page-title h1,.welcome h2,.auth-card h2,.overview-hero h2,.submitted h2{font-family:Anton,"Fira Sans",Impact,sans-serif;font-weight:400;letter-spacing:.01em}
+.page-title h1{font-size:30px;line-height:1.1}
+.metric-value{font-family:Anton,"Fira Sans",Impact,sans-serif;font-weight:400;font-size:34px;letter-spacing:.01em;line-height:1.05}
 
-/* Canvas: a faint blue morning light at the top instead of flat grey */
-body{background:radial-gradient(1200px 420px at 30% -120px,rgba(37,99,235,.10),transparent 70%),radial-gradient(900px 380px at 100% 0,rgba(124,58,237,.06),transparent 70%),var(--bg);background-attachment:fixed}
+/* Sidebar: the sign post */
+.sidebar{background:var(--ink);border-right:4px solid var(--safety-yellow)}
+.brand-mark{background:var(--safety-yellow);color:var(--ink);border-radius:var(--r-sm);box-shadow:none}
+.brand strong{letter-spacing:.04em}
+.nav-heading{color:#8F968C}
+.nav-link{color:#D9DCD5;border-radius:var(--r-sm);transition:background-color .12s,color .12s}
+.nav-link:hover{background:#232930;color:#fff}
+.nav-link.active{background:var(--safety-yellow);color:var(--ink);box-shadow:none;font-weight:600}
+.nav-link.active svg{color:var(--ink);opacity:1}
+.nav-link.active .nav-badge{background:var(--ink);color:var(--safety-yellow)}
+.nav-badge{background:var(--safety-yellow);color:var(--ink);font-weight:700}
+.safety-note{background:transparent;border:1px solid #3A424C;border-left:4px solid var(--signal-red);border-radius:var(--r-sm);color:#D9DCD5}
+.team-avatar,.team-chip .team-avatar{background:var(--safety-yellow);color:var(--ink)}
 
-/* Sidebar: deeper navy with a soft glow behind the brand */
-.sidebar{background:radial-gradient(260px 200px at 20% 0,rgba(59,130,246,.22),transparent 70%),linear-gradient(180deg,#14243A 0%,#0B1728 100%)}
-.brand-mark{background:linear-gradient(135deg,#3B82F6,#2563EB 55%,#1D4ED8);box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 8px 20px -6px rgba(59,130,246,.75)}
-.nav-link{transition:background-color .15s,color .15s}
-.nav-link.active{background:linear-gradient(90deg,rgba(59,130,246,.32),rgba(59,130,246,.08));box-shadow:inset 3px 0 0 #60A5FA}
-.nav-link.active svg{color:#93C5FD}
-.safety-note{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:var(--r);padding:10px}
+/* Panels: white sign panels with a crisp frame */
+.panel,.metrics,.table-wrap,.auth-card,.popover,.dialog,.drawer{border-radius:var(--r-lg)}
+.panel,.metrics{border:1px solid var(--border);box-shadow:var(--sign-shadow)}
+.panel-head h2,.section-title{letter-spacing:-.005em}
+.metric{background:var(--surface)}
+.metric-label{color:var(--text-2);font-weight:500}
+.metric-critical .metric-value{color:var(--signal-red)}
 
-/* Page title */
-.page-title h1{font-size:24px;letter-spacing:-.02em}
+/* The one bold element: the overview banner as a safety sign with hazard tape */
+.welcome{position:relative;overflow:hidden;padding:34px 32px 28px;border:0;border-radius:var(--r-lg);background:var(--ink);color:#fff;box-shadow:none}
+.welcome::before{content:"";position:absolute;inset:0 0 auto 0;height:12px;background:var(--hazard)}
+.welcome h2{font-size:30px;line-height:1.1;color:#fff}
+.welcome p{color:#C9CDC6;font-size:15px}
+.welcome .btn-secondary{background:transparent;border:1.5px solid #6B727B;color:#fff;backdrop-filter:none}
+.welcome .btn-secondary:hover:not(:disabled){background:#232930;border-color:var(--safety-yellow);color:var(--safety-yellow)}
+.welcome .btn-primary{background:var(--safety-yellow);color:var(--ink)}
 
-/* Panels and strips: softer corners and gentle elevation */
-.panel,.metrics,.table-wrap{border-color:#E6EBF2}
-.panel{border-radius:14px;box-shadow:var(--lift)}
-.metrics{border-radius:14px;box-shadow:var(--lift)}
-.metric{background:linear-gradient(180deg,#FFFFFF,#FAFBFE);transition:background-color .15s}
-.metric-value{font-size:30px;letter-spacing:-.03em}
-.metric-label{color:#5B6B82}
+/* Buttons: safety yellow means "act here" */
+.btn{border-radius:var(--r)}
+.btn-primary{background:var(--safety-yellow);color:var(--ink);border:1.5px solid var(--ink);box-shadow:0 2px 0 var(--ink);font-weight:600}
+.btn-primary:hover:not(:disabled){background:var(--safety-yellow-deep);color:var(--ink)}
+.btn-primary:active:not(:disabled){transform:translateY(2px);box-shadow:none}
+.btn-secondary{background:var(--surface);border:1.5px solid var(--border-strong);box-shadow:none}
+.btn-secondary:hover:not(:disabled){border-color:var(--ink);background:var(--subtle)}
+.btn-danger{background:var(--signal-red);border-color:var(--signal-red)}
+.segmented{background:var(--concrete);border-color:var(--border)}
+.segmented button.active{background:var(--ink);color:#fff;box-shadow:none}
+.conn-pill{border-radius:var(--r-sm)}
 
-/* The one bold element: the overview banner as a blueprint */
-.welcome{position:relative;overflow:hidden;padding:30px 32px;border:0;border-radius:16px;color:#fff;background:var(--grid-lines),radial-gradient(420px 220px at 88% 30%,rgba(96,165,250,.35),transparent 70%),var(--blueprint);box-shadow:var(--lift-strong)}
-.welcome h2{font-size:24px;line-height:1.25;letter-spacing:-.02em;color:#fff}
-.welcome p{color:#C7D7EE;font-size:15px}
-.welcome .btn-secondary{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.28);color:#fff;backdrop-filter:blur(4px)}
-.welcome .btn-secondary:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.45)}
-.welcome .btn-primary{background:#fff;color:#1E3A8A;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}
-.welcome .btn-primary:hover:not(:disabled){background:#EFF4FF}
+/* Tables: clear rows like a work-order log */
+.table th{background:var(--subtle);color:var(--text-2);font-weight:600;letter-spacing:.01em}
+.table tbody tr:hover td{background:#FAFAF6}
+.cell-id{color:var(--info-blue);font-weight:600}
 
-/* Buttons */
-.btn-primary{background:linear-gradient(180deg,#3B82F6,#2563EB);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 16px -8px rgba(37,99,235,.8)}
-.btn-primary:hover:not(:disabled){background:linear-gradient(180deg,#2F76F0,#1D4ED8)}
-.btn-secondary{box-shadow:0 1px 2px rgba(15,23,42,.05)}
+/* Badges: inspection tags (status) and signal labels (priority, severity) */
+.badge{border-radius:var(--r-sm);font-weight:600}
+[class*="badge-status-"]{position:relative;padding-left:20px}
+[class*="badge-status-"]::before{content:"";position:absolute;left:7px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 1.5px currentColor}
+.badge-status-submitted{background:var(--surface);color:var(--ink);border-color:var(--border-strong)}
+.badge-status-in-progress{background:var(--info-blue);color:#fff;border-color:var(--info-blue)}
+.badge-status-in-progress::before{background:var(--info-blue);box-shadow:inset 0 0 0 1.5px #fff}
+.badge-status-resolved,.badge-status-closed{background:var(--safe-green);color:#fff;border-color:var(--safe-green)}
+.badge-status-resolved::before,.badge-status-closed::before{background:var(--safe-green);box-shadow:inset 0 0 0 1.5px #fff}
+.badge-status-escalated{background:var(--signal-red);color:#fff}
+.badge-priority-high{background:var(--signal-red);color:#fff;border-color:var(--signal-red)}
+.badge-priority-high i{background:#fff}
+.badge-severity-high{background:var(--critical-bg);color:var(--critical-text);border-color:#F0B8C1}
 
-/* Tables: clearer rows */
-.table th{background:#F7F9FC}
-.table tbody tr:hover td{background:#F5F8FF}
-.cell-id{color:var(--blue);font-weight:600}
+/* AI: always marked in information blue, never louder than a hazard */
+.ai-panel{border:1.5px solid var(--info-blue);background:var(--surface);box-shadow:none}
+.ai-title svg{color:var(--info-blue)}
+.ai-tag{background:var(--blue-50);color:var(--info-blue);border-color:var(--blue-100)}
+.dropzone{background:var(--surface);border:2px dashed var(--border-strong);border-radius:var(--r-lg)}
+.dropzone:hover,.dropzone.dragging{border-color:var(--ink);background:#FFFBEA}
+.dropzone-icon{background:var(--safety-yellow);color:var(--ink);border:1.5px solid var(--ink);box-shadow:none}
 
-/* Badges: in-progress gets the brand gradient */
-.badge-status-in-progress{background:linear-gradient(135deg,#3B82F6,#2563EB)}
+/* Alerts and hazards: signal red with a short hazard-tape edge */
+.alert-list li{position:relative;border-color:#F0B8C1;border-left:6px solid var(--signal-red);border-radius:var(--r)}
+.metric-critical{box-shadow:inset 0 4px 0 var(--signal-red)}
+.metric-warning{box-shadow:inset 0 4px 0 var(--warning)}
 
-/* AI: one gradient (blue to violet) marks every AI result */
-.ai-panel{border:1.5px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--ai-grad) border-box;box-shadow:0 12px 32px -18px rgba(91,33,182,.45)}
-.ai-title svg{color:#7C3AED}
-.dropzone{background:linear-gradient(180deg,#FAFBFF,#F3F6FD);border-color:#C7D2FE}
-.dropzone-icon{background:var(--ai-grad);border:0;color:#fff;box-shadow:0 10px 22px -10px rgba(91,33,182,.7)}
+/* Charts follow the signal colours */
+.bar-fill{background:var(--ink);border-radius:2px}
+.bar-high{background:var(--signal-red)}
+.bar-medium{background:var(--warning)}
+.bar-low{background:#8E958B}
+.column-bar{background:var(--ink)}
 
-/* Dialogs, drawers, popovers, toasts */
-.dialog-backdrop,.drawer-backdrop{backdrop-filter:blur(3px)}
-.dialog{border-radius:16px}
-.popover{border-radius:12px;box-shadow:var(--lift-strong)}
-.toast{background:linear-gradient(135deg,#14243A,#0B1728);border:1px solid rgba(255,255,255,.08)}
+/* Dialogs, drawers, toasts */
+.dialog-backdrop,.drawer-backdrop{background:rgba(13,16,20,.55);backdrop-filter:none}
+.dialog-head{border-bottom:1px solid var(--border)}
+.toast{background:var(--ink);border-left:6px solid var(--safety-yellow);border-radius:var(--r)}
+.auth-icon{background:var(--safety-yellow);color:var(--ink)}
+.stepper li.current .step-dot{background:var(--safety-yellow);color:var(--ink);border-color:var(--ink);box-shadow:0 0 0 4px #FFF1C2}
 
-/* Staff sign-in card */
-.auth-card{box-shadow:var(--lift-strong)}
-.auth-icon{background:var(--blueprint);color:#93C5FD}
-
-/* One quiet entrance when a page opens */
+/* One short entrance when a page opens ("backwards": nothing stays behind afterwards) */
 @media (prefers-reduced-motion:no-preference){
-  /* "backwards", not "both": a transform left after the animation would trap fixed overlays (drawers, dialogs) inside the page. */
-  .main > *{animation:rise-in .32s ease-out backwards}
+  .main > *{animation:rise-in .28s ease-out backwards}
   .main > *:nth-child(2){animation-delay:.03s}
   .main > *:nth-child(3){animation-delay:.06s}
-  .main > *:nth-child(4){animation-delay:.09s}
-  @keyframes rise-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes rise-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 }
-
-/* Small screens: keep the banner comfortable */
 @media (max-width:640px){
-  .welcome{padding:22px 20px}
-  .welcome h2{font-size:20px}
+  .welcome{padding:28px 20px 22px}
+  .welcome h2{font-size:24px}
+  .page-title h1{font-size:26px}
 }
 
 /* Design audit fixes: small screens */
