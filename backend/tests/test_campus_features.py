@@ -72,11 +72,11 @@ class CampusFeatureApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 201, r.text); return r.json()["access_token"]
 
     def test_campus_map_counts_open_reports_per_building(self):
-        self.report(); self.report(building="ICT 1관", location="ICT 1관 204호", category="IT Infrastructure")
+        self.report(); self.report(building="ICT 1관", location="ICT 1관 204호", category="IT")
         self.report(building="Somewhere else", location="Unknown spot")
         data = self.client.get("/issues/campus-map").json()
         by_id = {b["id"]: b for b in data["buildings"]}
-        self.assertEqual(by_id[10]["open"], 1); self.assertEqual(by_id[15]["categories"], {"IT Infrastructure": 1})
+        self.assertEqual(by_id[10]["open"], 1); self.assertEqual(by_id[15]["categories"], {"IT": 1})
         self.assertEqual(data["other_open"], 1)
         self.assertNotIn("title", str(data))  # counts only
 

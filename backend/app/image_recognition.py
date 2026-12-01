@@ -164,7 +164,6 @@ def interpret_predictions(category_predictions, hazard_predictions, model: str) 
         "suggested_severity": HAZARD_SEVERITY.get(hazard["key"]) if hazard else None,
         # From the photo alone. The final priority is set on submit, using the description too.
         "estimated_priority": ("High" if hazard and hazard["risk_points"] >= 5 else "Medium" if hazard else None),
-        "issue_box": None if uncertain else _box(answer.get("issue_box")),
     }
     if uncertain:
         result["message"] = "The photo is not clear enough to identify the problem. Please add a short title and description."
@@ -330,6 +329,7 @@ def interpret_vision_answer(answer: dict, model: str) -> dict:
         "match_strength": "uncertain" if uncertain else ("strong" if match == "strong" else "moderate"),
         "suggested_severity": HAZARD_SEVERITY.get(hazard["key"]) if hazard else None,
         "estimated_priority": ("High" if hazard and hazard["risk_points"] >= 5 else "Medium" if hazard else None),
+        "issue_box": None if uncertain else _box(answer.get("issue_box")),
     }
     if uncertain:
         unrelated = valid_category and category == "Other" and match in MATCH_WEIGHT
