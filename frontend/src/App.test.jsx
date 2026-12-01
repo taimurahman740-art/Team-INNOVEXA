@@ -43,7 +43,7 @@ describe("student issue interface", () => {
   const user=userEvent.setup(); render(<App/>);
   await user.click(await screen.findByRole("button",{name:/report issue/i}));
   await user.type(screen.getByLabelText("Building"),"Library");
-  await user.upload(screen.getByLabelText(/attach a photo/i), new File([new Uint8Array([137,80,78,71,13,10,26,10])],"ac.png",{type:"image/png"}));
+  await user.upload(screen.getByLabelText("Choose photo file"), new File([new Uint8Array([137,80,78,71,13,10,26,10])],"ac.png",{type:"image/png"}));
   expect(await screen.findByText(/AI suggests HVAC/)).toBeInTheDocument();
   expect(screen.getByLabelText("Issue title")).toHaveValue("Heating or air-conditioning problem");
   expect(screen.getByLabelText("Issue title")).not.toBeRequired();
@@ -58,7 +58,7 @@ describe("student issue interface", () => {
   api.classifyImage.mockResolvedValue({category:"Other",score:0.2,needs_more_info:true,message:"The photo is not clear enough to identify the problem. Please add a short title and description."});
   const user=userEvent.setup(); render(<App/>);
   await user.click(await screen.findByRole("button",{name:/report issue/i}));
-  await user.upload(screen.getByLabelText(/attach a photo/i), new File([new Uint8Array([137,80,78,71,13,10,26,10])],"blur.png",{type:"image/png"}));
+  await user.upload(screen.getByLabelText("Choose photo file"), new File([new Uint8Array([137,80,78,71,13,10,26,10])],"blur.png",{type:"image/png"}));
   expect(await screen.findByText(/not clear enough/)).toBeInTheDocument();
   expect(screen.getByLabelText("Issue title")).toBeRequired();
   expect(screen.getByLabelText("Issue title")).toHaveValue("");

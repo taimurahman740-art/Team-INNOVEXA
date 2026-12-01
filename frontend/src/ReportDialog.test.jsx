@@ -57,3 +57,30 @@ describe("report dialog",()=>{
     expect(await screen.findByRole("alert")).toHaveTextContent(/check that the campus server is reachable/i);
   });
 });
+
+describe("photo buttons",()=>{
+  it("offers Take photo and Choose file; phones and browsers without a webcam API use the camera app",async()=>{
+    const user=userEvent.setup();
+    render(<ReportDialog onClose={vi.fn()} onSaved={vi.fn()} onTrack={vi.fn()}/>);
+    const cameraInput=screen.getByLabelText("Take photo with camera");
+    expect(cameraInput).toHaveAttribute("capture","environment");
+    const click=vi.spyOn(cameraInput,"click");
+    await user.click(screen.getByRole("button",{name:"Take photo"}));
+    expect(click).toHaveBeenCalled();
+    expect(screen.getByRole("button",{name:"Choose file"})).toBeInTheDocument();
+  });
+
+  it("opens the live camera on a laptop, and Escape closes only the camera",async()=>{
+    const user=userEvent.setup();
+    const onClose=vi.fn();
+    Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:vi.fn(()=>new Promise(()=>{}))}});
+    render(<ReportDialog onClose={onClose} onSaved={vi.fn()} onTrack={vi.fn()}/>);
+    await user.click(screen.getByRole("button",{name:"Take photo"}));
+    expect(await screen.findByRole("dialog",{name:"Take a photo"})).toBeInTheDocument();
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog",{name:"Take a photo"})).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    delete navigator.mediaDevices;
+  });
+});
