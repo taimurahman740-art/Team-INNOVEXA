@@ -46,7 +46,14 @@ class Issue(Base):
     ai_analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Admins hide test or spam reports from public lists, staff lists and statistics; nothing is deleted.
     is_hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # Photo of the finished repair, taken by staff when resolving. Shown to the reporter.
+    resolution_image: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    @property
+    def me_too(self) -> int:
+        """How many other people said they see the same problem (kept in ai_analysis, no extra column)."""
+        return int(((self.ai_analysis or {}).get("me_too") or {}).get("count", 0))
 
 
 class IssueStatusHistory(Base):

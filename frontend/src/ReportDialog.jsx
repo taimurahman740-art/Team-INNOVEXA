@@ -5,10 +5,36 @@ import {describeAnalysis, reportPayload} from "./reportForm.js";
 import {prepareImage} from "./imageResize.js";
 import CameraCapture, {prefersNativeCamera} from "./CameraCapture.jsx";
 import {say} from "./i18n.js";
+import {buildingOptions} from "./campusMap.js";
+import {buzz} from "./meToo.js";
 import {CATEGORIES, DEPARTMENT_BY_CATEGORY, categoryName} from "./ui.js";
 import {AiTag, CategoryTag, PriorityBadge, SeverityBadge, StatusBadge, StrengthIndicator} from "./components.jsx";
 
 const empty = {title: "", description: "", category: "", building: "", floor: "", room: "", equipment: "", image_data: null, image_analysis: null};
+
+const pct = v => `${v / 10}%`;
+
+/** The photo with what the AI found pinned on it, and a scan line while it looks. */
+function TaggedPhoto({src, result, scanning}) {
+  const tags = [];
+  if (result && !result.needs_more_info) {
+    [result.hazard, ...(result.other_hazards || [])].forEach((h, k) => {
+      if (h?.box) tags.push({box: h.box, label: h.label, kind: k === 0 ? (h.emergency ? "hazard emergency" : "hazard") : "hazard minor"});
+    });
+    if (result.issue_box && !tags.length) tags.push({box: result.issue_box, label: categoryName(result.category), kind: "issue"});
+  }
+  return (
+    <div className={`tagged-frame ${scanning ? "scanning" : ""}`}>
+      <img src={src} alt="Selected report attachment"/>
+      {scanning && <><span className="scan-line" aria-hidden="true"/><span className="scan-grid" aria-hidden="true"/></>}
+      {tags.map((t, k) => (
+        <div key={k} className={`photo-tag ${t.kind}`} style={{top: pct(t.box[0]), left: pct(t.box[1]), width: pct(t.box[3] - t.box[1]), height: pct(t.box[2] - t.box[0]), animationDelay: `${k * 140}ms`}}>
+          <span className={t.box[0] < 90 ? "inside" : ""}>{t.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function AnalysisPanel({form, state, onUseCategory, onRemove}) {
   const r = form.image_analysis;
@@ -17,7 +43,7 @@ function AnalysisPanel({form, state, onUseCategory, onRemove}) {
   return (
     <div className={`ai-panel ai-${state.status}`}>
       <div className="ai-photo">
-        <img src={form.image_data} alt="Selected report attachment"/>
+        <TaggedPhoto src={form.image_data} result={ready ? r : null} scanning={state.status === "loading"}/>
         <button type="button" className="btn btn-secondary btn-sm ai-remove" onClick={onRemove}><X size={14}/>Remove photo</button>
       </div>
       <div className="ai-readout">
@@ -73,8 +99,8 @@ function Submitted({issue, onTrack, onClose}) {
   );
 }
 
-export default function ReportDialog({onClose, onSaved, onTrack}) {
-  const [form, setForm] = useState(empty);
+export default function ReportDialog({onClose, onSaved, onTrack, initialBuilding = "", startWithCamera = false}) {
+  const [form, setForm] = useState(() => ({...empty, building: initialBuilding}));
   const [analysis, setAnalysis] = useState({status: "idle", message: ""});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,7 +123,8 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
   closeRef.current = requestClose;
 
   useEffect(() => {
-    firstField.current?.focus();
+    // Opened from the camera button: go straight to the camera. Browsers may ask first; the buttons stay as a fallback.
+    if (startWithCamera) takePhoto(); else firstField.current?.focus();
     const onKey = e => { if (e.key !== "Escape") return; if (cameraOpenRef.current) setCameraOpen(false); else closeRef.current(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -157,6 +184,7 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
       const item = await postIssue(reportPayload(form));
       onSaved(item);
       setSaved(item);
+      buzz([15, 60, 25]);
     } catch (err) {
       // A server answer explains what to fix; only a missing answer means connection trouble.
       setError(err?.status && err.message ? err.message : "Could not save the report. Check that the campus server is reachable, then try again.");
@@ -214,7 +242,8 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
               <fieldset className="location-fields">
                 <legend><Building2 size={15} aria-hidden="true"/>Location</legend>
                 <label className="field field-wide">Building
-                  <input required minLength="2" maxLength="80" value={form.building} onChange={set("building")} placeholder="e.g. Engineering Building"/>
+                  <input required minLength="2" maxLength="80" list="campus-buildings" value={form.building} onChange={set("building")} placeholder="e.g. ICT Building 1" autoComplete="off"/>
+                  <datalist id="campus-buildings">{buildingOptions().map(n => <option key={n} value={n}/>)}</datalist>
                 </label>
                 <label className="field">Floor
                   <input maxLength="20" value={form.floor} onChange={set("floor")} placeholder="e.g. 2"/>

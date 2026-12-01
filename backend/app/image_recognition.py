@@ -164,6 +164,7 @@ def interpret_predictions(category_predictions, hazard_predictions, model: str) 
         "suggested_severity": HAZARD_SEVERITY.get(hazard["key"]) if hazard else None,
         # From the photo alone. The final priority is set on submit, using the description too.
         "estimated_priority": ("High" if hazard and hazard["risk_points"] >= 5 else "Medium" if hazard else None),
+        "issue_box": None if uncertain else _box(answer.get("issue_box")),
     }
     if uncertain:
         result["message"] = "The photo is not clear enough to identify the problem. Please add a short title and description."
@@ -240,8 +241,11 @@ def build_vision_prompt() -> str:
         "JSON format:\n"
         '{"category": "<category key>", "match": "strong" | "possible" | "unclear", '
         '"alternatives": ["<up to 2 other plausible category keys>"], '
-        '"hazards": [{"key": "<hazard key>", "visible": "clear" | "possible"}], '
+        '"hazards": [{"key": "<hazard key>", "visible": "clear" | "possible", "box": [ymin, xmin, ymax, xmax]}], '
+        '"issue_box": [ymin, xmin, ymax, xmax], '
         '"seen": "<what is visible, at most 12 words>"}\n'
+        '"box" and "issue_box" mark where the hazard and the main problem are in the photo, as integers from 0 to 1000 '
+        '(0,0 is the top-left corner). Leave a box out when you cannot point to it.\n'
         'Use "unclear" when the photo does not clearly show a campus maintenance problem. Do not guess.'
     )
 
@@ -252,6 +256,21 @@ def _parse_json(text: str) -> dict:
     if start < 0 or end <= start:
         raise RuntimeError("The vision model did not return JSON")
     return json.loads(text[start:end + 1])
+
+
+def _box(value) -> list[int] | None:
+    """A model box [ymin, xmin, ymax, xmax] on a 0-1000 scale, or None when it is not usable."""
+    if not isinstance(value, (list, tuple)) or len(value) != 4:
+        return None
+    try:
+        ymin, xmin, ymax, xmax = (int(round(float(v))) for v in value)
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= ymin < ymax <= 1000 and 0 <= xmin < xmax <= 1000):
+        return None
+    if (ymax - ymin) * (xmax - xmin) < 400:  # a speck, not a region
+        return None
+    return [ymin, xmin, ymax, xmax]
 
 
 def interpret_vision_answer(answer: dict, model: str) -> dict:
@@ -269,7 +288,11 @@ def interpret_vision_answer(answer: dict, model: str) -> dict:
             continue
         key, visible = item.get("key"), str(item.get("visible", "none")).lower()
         if key in HAZARDS and visible in HAZARD_WEIGHT and key not in [h["key"] for h in found]:
-            found.append(hazard_info(key, HAZARD_WEIGHT[visible]))
+            info = hazard_info(key, HAZARD_WEIGHT[visible])
+            box = _box(item.get("box"))
+            if box:
+                info["box"] = box
+            found.append(info)
     # The most dangerous hazard leads (risk points, then the model's own order).
     found.sort(key=lambda h: -h["risk_points"])
     hazard = found[0] if found else None

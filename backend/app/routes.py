@@ -14,7 +14,7 @@ from .database import get_db
 from .models import Escalation, Issue, IssueStatusHistory, ResponseTarget, StaffUser
 from .schemas import (
     IssueCreate, ImageClassificationRequest, IssueRead, IssuePublicRead,
-    IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead,
+    IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead, MeTooRequest, MeTooRead, CampusMapRead,
     IssueAssignmentUpdate, IssueCategoryUpdate, IssueVisibilityUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
     StaffUserRead, StaffTokenRead, StaffSetupStatus,
     EscalationRead, ResponseTargetRead, ResponseTargetsUpdate,
@@ -24,6 +24,9 @@ from .priority_model import get_model, predict_priority, retrain
 from .duplicates import OPEN_STATUSES, find_possible_duplicates
 from .analytics import response_time_stats
 from .escalation import run_check
+from .campus import campus_summary
+from .history import load_resolution_table, lookup as history_lookup
+import hashlib
 from .services import assess_safety_risk, choose_category, classify_issue, merge_image_hazard_risk, routing_reason, suggest_department, suggest_priority
 
 router = APIRouter(prefix="/issues", tags=["issues"])
@@ -128,7 +131,56 @@ def track_issue(tracking_code: str, db: Session = Depends(get_db)):
     if issue is None:
         raise HTTPException(status_code=404, detail="No report found for that tracking code.")
     history = db.scalars(select(IssueStatusHistory).where(IssueStatusHistory.issue_id == issue.id).order_by(IssueStatusHistory.changed_at.asc(), IssueStatusHistory.id.asc())).all()
-    return {"tracking_code":issue.tracking_code,"title":issue.title,"category":issue.category,"priority":issue.priority,"status":issue.status,"department":issue.department,"created_at":issue.created_at,"history":history}
+    expected_hours, basis = None, None
+    if issue.status in OPEN_STATUSES:
+        # Median time similar reports took to be fixed (real status history, at least 3 reports).
+        hours, scope, count = history_lookup(load_resolution_table(db), issue.category, issue.building)
+        if hours is not None:
+            expected_hours, basis = hours, f"{scope}:{count}"
+    return {"tracking_code":issue.tracking_code,"title":issue.title,"category":issue.category,"priority":issue.priority,"status":issue.status,"department":issue.department,"created_at":issue.created_at,"history":history,
+            "assigned":issue.assigned_staff_id is not None,"me_too":issue.me_too,"expected_hours":expected_hours,"expected_basis":basis,
+            # The reporter holds the tracking code, so they may see their own photo and the repair photo.
+            "photo":issue.image_data,"resolution_image":issue.resolution_image if issue.status in ("Resolved", "Closed") else None}
+
+
+@router.get("/campus-map", response_model=CampusMapRead)
+def campus_map(db: Session = Depends(get_db)):
+    """Open reports per Tongmyong building for the public map. Counts only; no titles, rooms or photos."""
+    issues = db.scalars(select(Issue).where(Issue.is_hidden.is_(False), Issue.status.in_(list(OPEN_STATUSES)))).all()
+    return campus_summary(issues)
+
+
+ME_TOO_RAISE = ((3, "Low", "Medium"), (6, "Medium", "High"))
+
+
+@router.post("/{issue_id}/me-too", response_model=MeTooRead)
+def me_too(issue_id: int, payload: MeTooRequest, db: Session = Depends(get_db)):
+    """Someone else sees the same open problem. Each device counts once; enough people raise the priority.
+
+    Priority only ever goes up here (Low -> Medium at 3, Medium -> High at 6), and staff can
+    still confirm or change it. Device ids are stored hashed, never as sent.
+    """
+    issue = db.get(Issue, issue_id)
+    if issue is None or issue.is_hidden:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    if issue.status not in OPEN_STATUSES:
+        raise HTTPException(status_code=409, detail="This report is already resolved.")
+    analysis = dict(issue.ai_analysis or {})
+    record = dict(analysis.get("me_too") or {"count": 0, "devices": []})
+    device = hashlib.sha256(f"innovexa-me-too:{payload.device_id}".encode()).hexdigest()[:20]
+    joined = device in record.get("devices", [])
+    if not joined:
+        record["devices"] = [*record.get("devices", []), device][-500:]
+        record["count"] = int(record.get("count", 0)) + 1
+        for threshold, old, new in ME_TOO_RAISE:
+            if record["count"] >= threshold and issue.priority == old:
+                record["raised"] = [*record.get("raised", []), {"from": old, "to": new, "count": record["count"], "at": datetime.now(timezone.utc).isoformat()}]
+                issue.priority = new
+        analysis["me_too"] = record
+        issue.ai_analysis = analysis  # a new dict, so the JSON column is saved
+        db.commit()
+        db.refresh(issue)
+    return {"count": issue.me_too, "joined": True, "priority": issue.priority}
 
 
 def _department_scope(statement, user: StaffUser):
@@ -195,6 +247,11 @@ def update_status(issue_id: int, payload: IssueStatusUpdate, user: StaffUser = D
         changed = True
     if payload.resolution_note is not None:
         issue.resolution_note = payload.resolution_note.strip() or None
+        changed = True
+    if payload.resolution_image:
+        if not validate_image_data(payload.resolution_image):
+            raise HTTPException(status_code=422, detail="Image must be PNG, JPEG or WEBP.")
+        issue.resolution_image = payload.resolution_image
         changed = True
     if changed:
         db.commit()

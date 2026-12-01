@@ -1,22 +1,72 @@
 import {useEffect, useState} from "react";
-import {Check, Search} from "lucide-react";
+import {Camera, Check, ClipboardCheck, Hammer, Inbox, Search, UserCheck, Users} from "lucide-react";
 import {getIssueTracking} from "./api.js";
 import {CategoryTag, PriorityBadge, StatusBadge} from "./components.jsx";
 import {formatDate, formatDateTime, responseTimes} from "./ui.js";
 
-const STEPS = ["Submitted", "In Progress", "Resolved"];
+// Parcel-style progress: received, someone has it, being repaired, fixed.
+const STEPS = [
+  ["received", "Received", Inbox],
+  ["assigned", "Assigned", UserCheck],
+  ["repairing", "Being repaired", Hammer],
+  ["fixed", "Fixed", ClipboardCheck],
+];
 
-function Stepper({status}) {
-  const current = status === "Closed" ? 2 : Math.max(0, STEPS.indexOf(status));
+function stage(r) {
+  if (r.status === "Resolved" || r.status === "Closed") return 3;
+  if (r.status === "In Progress") return 2;
+  return r.assigned ? 1 : 0;
+}
+
+const firstTime = (history, statuses) => history.find(h => statuses.includes(h.new_status))?.changed_at;
+
+function headline(r, at) {
+  if (at === 3) return ["Fixed", "Staff marked this report as resolved."];
+  if (at === 2) return ["Being repaired", `${r.department || "The maintenance team"} is working on it.`];
+  if (at === 1) return ["Assigned", `A member of ${r.department || "the maintenance team"} has this report.`];
+  return ["Received", `Sent to ${r.department || "the maintenance team"}.`];
+}
+
+function Progress({r}) {
+  const at = stage(r);
+  const times = [r.created_at, null, firstTime(r.history, ["In Progress"]), firstTime(r.history, ["Resolved", "Closed"])];
   return (
-    <ol className="stepper" aria-label="Report progress">
-      {STEPS.map((s, k) => (
-        <li key={s} className={k < current ? "done" : k === current ? "current" : ""} aria-current={k === current ? "step" : undefined}>
-          <span className="step-dot">{k < current || (k === current && k === 2) ? <Check size={14} aria-hidden="true"/> : k + 1}</span>
-          <span className="step-label">{s === "In Progress" ? "In progress" : s}</span>
+    <ol className="parcel-steps" aria-label="Report progress" style={{"--p": at / (STEPS.length - 1)}}>
+      {STEPS.map(([key, label, Icon], k) => (
+        <li key={key} className={k < at ? "done" : k === at ? "current" : ""} aria-current={k === at ? "step" : undefined}>
+          <span className="parcel-dot">{k < at || (k === at && k === 3) ? <Check size={15} aria-hidden="true"/> : <Icon size={15} aria-hidden="true"/>}</span>
+          <span className="parcel-label">{label}</span>
+          {k <= at && times[k] && <span className="parcel-time">{formatDateTime(times[k])}</span>}
         </li>
       ))}
     </ol>
+  );
+}
+
+function expected(r) {
+  if (!r.expected_hours) return null;
+  const due = new Date(new Date(r.created_at).getTime() + r.expected_hours * 3600_000);
+  const hours = Math.max(1, Math.round(r.expected_hours));
+  const late = due.getTime() < Date.now();
+  const [scope, count] = (r.expected_basis || "").split(":");
+  return {due, hours, late, scope, count};
+}
+
+function BeforeAfter({r}) {
+  if (!r.photo && !r.resolution_image) return null;
+  const fixed = r.status === "Resolved" || r.status === "Closed";
+  return (
+    <section className="before-after" aria-label="Before and after photos">
+      <figure>
+        {r.photo ? <img src={r.photo} alt="Your photo of the problem"/> : <div className="photo-empty">No photo was sent with the report</div>}
+        <figcaption>Before</figcaption>
+      </figure>
+      <figure className="after">
+        {r.resolution_image ? <img src={r.resolution_image} alt="Photo of the finished repair"/>
+          : <div className="photo-empty"><Camera size={20} aria-hidden="true"/>{fixed ? "No repair photo was added" : "The repair photo appears here when staff finish"}</div>}
+        <figcaption>After</figcaption>
+      </figure>
+    </section>
   );
 }
 
@@ -37,6 +87,9 @@ export default function TrackIssue({initialCode = ""}) {
 
   useEffect(() => { if (initialCode) { setCode(initialCode); lookup(initialCode); } }, [initialCode]);
   const times = result ? responseTimes(result.created_at, result.history) : null;
+  const at = result ? stage(result) : 0;
+  const [head, line] = result ? headline(result, at) : [];
+  const eta = result && at < 3 ? expected(result) : null;
 
   return (
     <div className="track-layout">
@@ -51,11 +104,23 @@ export default function TrackIssue({initialCode = ""}) {
       </section>
 
       {result && <section className="panel tracking-result">
-        <div className="tracking-result-head">
-          <div><span className="code-label">{result.tracking_code}</span><h2>{result.title}</h2></div>
+        <div className={`parcel-hero stage-${at}`}>
+          <div>
+            <span className="code-label" translate="no">{result.tracking_code}</span>
+            <h2>{head}</h2>
+            <p>{line}</p>
+          </div>
           <StatusBadge status={result.status}/>
         </div>
-        <Stepper status={result.status}/>
+        <Progress r={result}/>
+        {eta && <div className={`eta ${eta.late ? "eta-late" : ""}`}>
+          <strong>{eta.late ? "Taking longer than usual" : `Usually fixed in about ${eta.hours} h`}</strong>
+          <span>{eta.late ? `Similar reports were usually fixed in about ${eta.hours} h. Staff can see it is still open.` : `Expected around ${formatDateTime(eta.due)}`}</span>
+          <small>Median of {eta.count} similar resolved reports ({eta.scope}). An estimate, not a promise.</small>
+        </div>}
+        {result.me_too > 0 && <p className="me-too-line"><Users size={15} aria-hidden="true"/>{result.me_too === 1 ? "1 other person also reported seeing this." : `${result.me_too} other people also reported seeing this.`}</p>}
+        <BeforeAfter r={result}/>
+        <h3 className="section-title">{result.title}</h3>
         <dl className="detail-grid">
           <div><dt>Category</dt><dd><CategoryTag category={result.category}/></dd></div>
           <div><dt>Department</dt><dd>{result.department || "Being assigned"}</dd></div>

@@ -1,0 +1,19 @@
+name: Keep the API awake
+
+# Render's free web service sleeps after about 15 minutes without traffic, and the
+# first visit then waits close to a minute. A light health check every 10 minutes
+# keeps it warm. GitHub may delay scheduled runs a little; that is fine here.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the API health check
+        run: curl --silent --show-error --max-time 90 --retry 2 --output /dev/null --write-out "health %{http_code} in %{time_total}s\n" https://innovexa-api-lfjx.onrender.com/health

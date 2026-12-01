@@ -1,6 +1,7 @@
-import {useEffect, useMemo, useState} from "react";
-import {AlertTriangle, ChevronRight, Copy, Clock3, Image as ImageIcon, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, LogOut, MapPin, RefreshCw, Search, ShieldCheck, Siren, UserPlus, Users, X} from "lucide-react";
+import {useEffect, useMemo, useRef, useState} from "react";
+import {AlertTriangle, Camera, ChevronRight, Copy, Clock3, Image as ImageIcon, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, LogOut, MapPin, RefreshCw, Search, ShieldCheck, Siren, UserPlus, Users, X} from "lucide-react";
 import AdminInsights from "./AdminInsights.jsx";
+import {prepareImage} from "./imageResize.js";
 import {useStaffSession} from "./staffSession.js";
 import {AiTag, CategoryTag, ConfirmDialog, EmptyState, Metric, PriorityBadge, SeverityBadge, SkeletonRows, StatusBadge} from "./components.jsx";
 import {CATEGORIES, DEPARTMENT_BY_CATEGORY, DEPARTMENTS, buildingOf, categoryName, displayStatus, dueText, overdueOf, targetMap, formatDate, formatDateTime, formatDuration, isOpen, priorityRank, responseTimes, severityOf, timeAgo} from "./ui.js";
@@ -153,6 +154,30 @@ function SignIn({s}) {
   </section>;
 }
 
+/** Optional photo of the finished repair. The reporter sees it next to their own photo. */
+function RepairPhoto({value, onChange}) {
+  const camera = useRef(null), file = useRef(null);
+  const [error, setError] = useState("");
+  async function pick(f) {
+    if (!f) return;
+    setError("");
+    try { onChange(await prepareImage(f)); } catch (err) { setError(err.message); }
+  }
+  return <div className="repair-photo">
+    <span className="field-label">Photo of the repair <span className="optional">optional</span></span>
+    {value
+      ? <div className="repair-preview"><img src={value} alt="Photo of the finished repair"/><button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange(null)}><X size={14}/>Remove photo</button></div>
+      : <div className="repair-actions">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => camera.current?.click()}><Camera size={14}/>Take photo</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => file.current?.click()}><ImageIcon size={14}/>Choose file</button>
+        </div>}
+    <input ref={camera} className="visually-hidden" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-label="Take a photo of the repair" onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }}/>
+    <input ref={file} className="visually-hidden" type="file" accept="image/*" tabIndex={-1} aria-label="Choose a photo of the repair" onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }}/>
+    {error && <p className="inline-error" role="alert">{error}</p>}
+    <p className="field-hint">The reporter sees it next to their own photo, as before and after.</p>
+  </div>;
+}
+
 function TaskDrawer({issue, s, onClose, onResolve}) {
   const user = s.user;
   useEffect(() => { s.loadHistory(issue.id); }, [issue.id]);
@@ -183,6 +208,8 @@ function TaskDrawer({issue, s, onClose, onResolve}) {
         <h3 className="section-title">Description</h3>
         <p className="prose">{issue.description}</p>
         {issue.resolution_note && <><h3 className="section-title">Resolution note</h3><p className="prose">{issue.resolution_note}</p></>}
+        {issue.resolution_image && <><h3 className="section-title">Repair photo</h3><img className="drawer-photo" src={issue.resolution_image} alt="Photo of the finished repair"/></>}
+        {issue.me_too > 0 && <p className="me-too-line">{issue.me_too === 1 ? "1 other person also reported seeing this." : `${issue.me_too} other people also reported seeing this.`}</p>}
         <h3 className="section-title">Safety triage</h3>
         <p className="muted">Severity score {issue.risk_score ?? 0} of 10, from safety keywords{ai?.image?.hazard ? " and the photo" : ""}.</p>
         {issue.risk_reasons?.length > 0 ? <ul className="reason-list">{issue.risk_reasons.map(r => <li key={r}>{r}</li>)}</ul> : <p className="muted">No safety keywords found.</p>}
@@ -217,7 +244,7 @@ function TaskList({s, scope, title, sub}) {
   const escalatedIds = new Set((s.escalations || []).filter(e => !e.acknowledged_at).map(e => e.issue_id));
   const user = s.user;
   const [query, setQuery] = useState(""), [status, setStatus] = useState("open"), [priority, setPriority] = useState("All"), [dept, setDept] = useState("All"), [sort, setSort] = useState("priority");
-  const [detail, setDetail] = useState(null), [confirm, setConfirm] = useState(null), [note, setNote] = useState("");
+  const [detail, setDetail] = useState(null), [confirm, setConfirm] = useState(null), [note, setNote] = useState(""), [repairPhoto, setRepairPhoto] = useState(null);
   const tasks = useMemo(() => s.staffIssues
     .filter(i => scope !== "assigned" || i.assigned_staff_id === user.id)
     .filter(i => status === "all" || (status === "open" ? isOpen(i) : status === "resolved" ? !isOpen(i) : displayStatus(i) === status))
@@ -265,12 +292,13 @@ function TaskList({s, scope, title, sub}) {
     </table></div>}
     {current && <TaskDrawer issue={current} s={s} onClose={() => setDetail(null)} onResolve={setConfirm}/>}
     {confirm && <ConfirmDialog title={`Mark report #${confirm.id} as resolved?`} confirmLabel="Mark resolved" onCancel={() => setConfirm(null)}
-      onConfirm={() => s.changeStatus(confirm.id, "Resolved", note.trim() || undefined).then(ok => { if (ok) { setConfirm(null); setNote(""); } })}>
+      onConfirm={() => s.changeStatus(confirm.id, "Resolved", note.trim() || undefined, repairPhoto || undefined).then(ok => { if (ok) { setConfirm(null); setNote(""); setRepairPhoto(null); } })}>
       <p><strong>{confirm.title}</strong></p>
       <p className="muted">The reporter sees this status on their tracking page. If the photo showed a hazard, confirm it is safe first.</p>
       <label className="field">Resolution note (optional)
         <textarea rows="3" maxLength="2000" value={note} onChange={e => setNote(e.target.value)} placeholder="What was repaired or replaced?"/>
       </label>
+      <RepairPhoto value={repairPhoto} onChange={setRepairPhoto}/>
     </ConfirmDialog>}
   </section>;
 }
