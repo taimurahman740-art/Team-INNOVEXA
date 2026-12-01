@@ -58,5 +58,5 @@ def load_resolution_table(db) -> dict:
     ).all())
     if not resolved:
         return {}
-    issues = db.execute(select(Issue.id, Issue.category, Issue.building, Issue.created_at).where(Issue.id.in_(list(resolved)))).all()
+    issues = db.execute(select(Issue.id, Issue.category, Issue.building, Issue.created_at).where(Issue.id.in_(list(resolved)), Issue.is_hidden.is_(False))).all()
     return resolution_table([{"category": i.category, "building": i.building, "created_at": i.created_at, "resolved_at": resolved[i.id]} for i in issues])

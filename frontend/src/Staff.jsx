@@ -69,6 +69,48 @@ function RerouteControl({issue, s}) {
   </div>;
 }
 
+/** Admins hide a test or spam report from every list and statistic. Nothing is deleted. */
+function HideControl({issue, s}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (s.user?.role !== "admin") return null;
+  async function hide() {
+    setBusy(true);
+    const ok = await s.setHiddenOf(issue.id, true, reason.trim());
+    setBusy(false);
+    if (ok) { setOpen(false); setReason(""); }
+  }
+  return <div className="reroute">
+    {!open
+      ? <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>Test or spam? Hide this report</button>
+      : <div className="reroute-form">
+          <label className="field-label">Reason (optional)<input value={reason} maxLength={200} onChange={e => setReason(e.target.value)} placeholder="e.g. Test report"/></label>
+          <p className="muted">The report disappears from public and staff lists, statistics and alerts. It is not deleted: the reporter can still track it, and you can show it again from Hidden reports.</p>
+          <div className="inline-form">
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={hide}>{busy ? "Hiding…" : "Hide report"}</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </div>}
+  </div>;
+}
+
+/** Admins: hidden test or spam reports, with a way to bring each back. */
+function HiddenReports({s}) {
+  const items = s.hiddenIssues || [];
+  if (!items.length) return null;
+  return <section className="panel">
+    <div className="panel-head"><div><h2>Hidden reports</h2><p>Test or spam reports kept out of lists and statistics. Nothing was deleted.</p></div></div>
+    <ul className="hidden-list">{items.map(i => {
+      const last = (i.ai_analysis?.visibility_changes || []).slice(-1)[0];
+      return <li key={i.id}>
+        <div><strong>#{i.id} {i.title}</strong><span>{i.department}{last ? `. Hidden by ${last.by}, ${formatDateTime(last.at)}${last.reason ? `: ${last.reason}` : ""}` : ""}</span></div>
+        <button className="btn btn-secondary btn-sm" onClick={() => s.setHiddenOf(i.id, false)}>Show again</button>
+      </li>;
+    })}</ul>
+  </section>;
+}
+
 /** An unreviewed possible duplicate (feature 7). */
 const possibleDuplicate = issue => (issue.ai_analysis?.duplicates?.matches?.length || 0) > 0 && !issue.ai_analysis.duplicates.review;
 
@@ -137,6 +179,7 @@ function TaskDrawer({issue, s, onClose, onResolve}) {
           <div><dt>Assigned</dt><dd>{issue.assigned_staff_id ? (issue.assigned_staff_id === user.id ? "You" : s.staffUsers.find(m => m.id === issue.assigned_staff_id)?.full_name || `Staff #${issue.assigned_staff_id}`) : "Unassigned"}</dd></div>
         </dl>
         {isOpen(issue) || issue.ai_analysis?.routing_changes ? <RerouteControl key={`${issue.id}-${issue.category}`} issue={issue} s={s}/> : null}
+        <HideControl key={`hide-${issue.id}`} issue={issue} s={s}/>
         <h3 className="section-title">Description</h3>
         <p className="prose">{issue.description}</p>
         {issue.resolution_note && <><h3 className="section-title">Resolution note</h3><p className="prose">{issue.resolution_note}</p></>}
@@ -361,6 +404,7 @@ export default function Staff({issues, live, onUpdate, session, section, onSecti
     {view === "dashboard" && <StaffDashboard s={s} onOpen={go}/>}
     {view === "assigned" && <TaskList s={s} scope="assigned" title="Assigned to you" sub="Open reports an administrator assigned to you."/>}
     {(view === "tasks" || view === "reports") && <TaskList s={s} scope="all" title={isAdmin ? "All reports" : "Department tasks"} sub={isAdmin ? "Every report on campus. Assign, start and resolve from here." : `Reports routed to ${user.department}.`}/>}
+    {(view === "tasks" || view === "reports") && isAdmin && <HiddenReports s={s}/>}
     {["overview", "analytics", "recurring", "escalations"].includes(view) && <AdminInsights section={view} issues={s.staffIssues} timings={s.timings} s={s} onOpen={go}/>}
     {view === "team" && <Team s={s}/>}
     {view === "account" && <Account s={s}/>}

@@ -104,7 +104,8 @@ export default function App() {
  const bellRef=useRef(null);
 
  async function update(id,status,token,note){const item=await patchStatus(id,status,token,note);setIssues(old=>old.map(i=>i.id===id?item:i));setToast(`Report #${id} updated to ${status}.`);return item;}
- const session=useStaffSession({issues,onUpdate:update});
+ const publicRefresh=useRef(null); // set below; lets staff actions reload the public list
+ const session=useStaffSession({issues,onUpdate:update,onPublicChange:()=>publicRefresh.current?.()});
  const staffUser=session.user,isAdmin=staffUser?.role==="admin";
 
  const loadingIssues=useRef(false);
@@ -115,6 +116,7 @@ export default function App() {
   catch{setLive(false);setNotice("The campus server is waking up or unreachable. Sample records are shown until it answers; the app keeps trying.");}
   finally{setLoading(false);loadingIssues.current=false;}
  },[]);
+ publicRefresh.current=refresh;
  useEffect(()=>{refresh();},[refresh]);
  // The free server can take about a minute to wake up. Until it answers, try again
  // every 15 seconds (for up to 5 minutes) instead of staying on sample records.

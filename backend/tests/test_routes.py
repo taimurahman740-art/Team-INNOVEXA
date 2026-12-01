@@ -315,6 +315,32 @@ class IssueApiTests(unittest.TestCase):
         self.assertEqual(len(again.json()["ai_analysis"]["routing_changes"]),2)
         self.assertEqual(self.client.patch(f"/issues/{issue['id']}/category",json={"category":"Other"}).status_code,401)
 
+    def test_admin_can_hide_a_test_report_and_show_it_again(self):
+        admin_token=self.admin()["access_token"];self.add_staff(admin_token)
+        admin={"Authorization":"Bearer "+admin_token}
+        junk=self.client.post("/issues",json=self.payload(title="TEST - workflow check",description="Just testing the form.",category="Electrical")).json()
+        real=self.client.post("/issues",json=self.payload(category="Electrical")).json()
+        staff_token=self.client.post("/issues/staff/login",json={"email":"tech@campus.test","password":"secure-staff-password"}).json()["access_token"]
+        # Staff cannot hide reports; signed-out users neither
+        self.assertEqual(self.client.patch(f"/issues/{junk['id']}/visibility",headers={"Authorization":"Bearer "+staff_token},json={"hidden":True}).status_code,403)
+        self.assertEqual(self.client.patch(f"/issues/{junk['id']}/visibility",json={"hidden":True}).status_code,401)
+        hidden=self.client.patch(f"/issues/{junk['id']}/visibility",headers=admin,json={"hidden":True,"reason":"Test report"})
+        self.assertEqual(hidden.status_code,200,hidden.text)
+        self.assertTrue(hidden.json()["is_hidden"])
+        self.assertEqual(hidden.json()["ai_analysis"]["visibility_changes"][-1]["reason"],"Test report")
+        public=[i["id"] for i in self.client.get("/issues").json()]
+        self.assertNotIn(junk["id"],public);self.assertIn(real["id"],public)
+        self.assertNotIn(junk["id"],[i["id"] for i in self.client.get("/issues/staff",headers={"Authorization":"Bearer "+staff_token}).json()])
+        self.assertNotIn(junk["id"],[i["id"] for i in self.client.get("/issues/staff",headers=admin).json()])
+        self.assertEqual([i["id"] for i in self.client.get("/issues/hidden",headers=admin).json()],[junk["id"]])
+        self.assertEqual(self.client.get("/issues/hidden",headers={"Authorization":"Bearer "+staff_token}).status_code,403)
+        # The reporter can still track it; nothing was deleted
+        self.assertEqual(self.client.get("/issues/track/"+junk["tracking_code"]).status_code,200)
+        shown=self.client.patch(f"/issues/{junk['id']}/visibility",headers=admin,json={"hidden":False})
+        self.assertFalse(shown.json()["is_hidden"])
+        self.assertIn(junk["id"],[i["id"] for i in self.client.get("/issues").json()])
+        self.assertEqual(self.client.get("/issues/hidden",headers=admin).json(),[])
+
     def test_escalation_endpoints_require_staff(self):
         self.assertEqual(self.client.get("/issues/escalations").status_code, 401)
         self.assertEqual(self.client.post("/issues/escalations/check").status_code, 401)

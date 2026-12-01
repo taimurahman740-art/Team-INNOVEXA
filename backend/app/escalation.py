@@ -104,7 +104,7 @@ def run_check(db, force: bool = False, now: datetime | None = None) -> int:
     if not force and _last_check and now - _last_check < CHECK_INTERVAL:
         return 0
     _last_check = now
-    open_issues = db.query(Issue).filter(Issue.status.in_(OPEN_STATUSES)).all()
+    open_issues = db.query(Issue).filter(Issue.status.in_(OPEN_STATUSES), Issue.is_hidden.is_(False)).all()
     rows = [{"id": i.id, "priority": i.priority, "status": i.status, "created_at": i.created_at} for i in open_issues]
     already = {(e.issue_id, e.kind) for e in db.query(Escalation.issue_id, Escalation.kind).all()}
     planned = plan_escalations(rows, load_targets(db), already, now)
