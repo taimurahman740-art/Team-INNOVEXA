@@ -1013,3 +1013,62 @@ body,button,input,select,textarea{font-family:inherit}
 .item-list li .me-too{margin-left:auto;flex:none}
 .item-list li .me-too + .item-side{margin-left:10px}
 @media (max-width:640px){.item-list li{flex-wrap:wrap}.item-list li .me-too{order:3;margin-left:0}}
+
+/* ============================================================
+   Campus map in 3D: extruded buildings, roofs, trees, shadows
+   ============================================================ */
+:root{
+  --wall-white-lit:#FFFFFF; --wall-white-mid:#EDF0F5; --wall-white-dark:#D3D9E3;
+  --wall-cream-lit:#FFFBF2; --wall-cream-mid:#F1EADB; --wall-cream-dark:#DCD2BF;
+  --wall-glass-lit:#B9D7F2; --wall-glass-mid:#93BEE6; --wall-glass-dark:#6F9FCD;
+  --wall-red-lit:#E0605A; --wall-red-mid:#C9433E; --wall-red-dark:#A8302C;
+  --wall-orange-lit:#F6B35A; --wall-orange-mid:#E39A3B; --wall-orange-dark:#C67F25;
+  --roof-flat:#F4F6F9; --roof-inset:#E2E7EF; --roof-green:#3F8F6B; --roof-ridge:#2F7556;
+  --floor-line:rgba(30,41,59,.12); --map-shadow:rgba(30,41,59,.16);
+  --tree-hi:#8FCB7E; --tree-lo:#3E8A52; --trunk:#8A6A4A;
+}
+.map-canvas{background:linear-gradient(var(--map-hill-1),var(--map-ground))}
+.map-building .wall{stroke:rgba(15,23,42,.10);stroke-width:.6;stroke-linejoin:round}
+.mat-white .wall.lit{fill:var(--wall-white-lit)} .mat-white .wall.mid{fill:var(--wall-white-mid)} .mat-white .wall.dark{fill:var(--wall-white-dark)}
+.mat-cream .wall.lit{fill:var(--wall-cream-lit)} .mat-cream .wall.mid{fill:var(--wall-cream-mid)} .mat-cream .wall.dark{fill:var(--wall-cream-dark)}
+.mat-glass .wall.lit{fill:var(--wall-glass-lit)} .mat-glass .wall.mid{fill:var(--wall-glass-mid)} .mat-glass .wall.dark{fill:var(--wall-glass-dark)}
+.mat-red .wall.lit{fill:var(--wall-red-lit)} .mat-red .wall.mid{fill:var(--wall-red-mid)} .mat-red .wall.dark{fill:var(--wall-red-dark)}
+.mat-orange .wall.lit{fill:var(--wall-orange-lit)} .mat-orange .wall.mid{fill:var(--wall-orange-mid)} .mat-orange .wall.dark{fill:var(--wall-orange-dark)}
+.map-building .floor-line{stroke:var(--floor-line);stroke-width:1}
+.mat-glass .floor-line{stroke:rgba(255,255,255,.55)}
+.map-building .top{stroke:rgba(15,23,42,.14);stroke-width:.8;stroke-linejoin:round}
+.map-building .top.roof-flat{fill:var(--roof-flat)}
+.map-building .top.roof-green{fill:var(--roof-green)}
+.map-building .roof-inset{fill:var(--roof-inset)}
+.map-building .roof-ridge{fill:var(--roof-ridge);opacity:.9}
+.map-building .map-number{font-size:10.5px;fill:#334155}
+.map-building .roof-green ~ .map-number{fill:#fff}
+/* a building with open reports glows in its pin colour */
+.map-building.has-open .top{stroke:var(--pin-open);stroke-width:2.2}
+.map-building.has-working .top{stroke:var(--pin-working);stroke-width:2.2}
+.map-building.has-hot .top{stroke:var(--pin-hot);stroke-width:2.4}
+.map-building:hover .top,.map-building.selected .top{stroke:var(--iris);stroke-width:3}
+.map-shadow{fill:var(--map-shadow)}
+.map-lot-line{stroke:rgba(255,255,255,.8);stroke-width:1.2}
+.map-trunk{fill:var(--trunk)}
+.map-tree-shadow{fill:var(--map-shadow)}
+.map-tree{pointer-events:none}
+.map-building{transition:transform .18s ease}
+.map-building:hover{transform:translateY(-3px)}
+@media (prefers-reduced-motion:no-preference){
+  /* one moment: the campus rises when the map first appears */
+  .map-building{transform-box:fill-box;transform-origin:50% 100%;animation:rise .7s cubic-bezier(.2,.8,.25,1.15) backwards;animation-delay:var(--d)}
+  .map-shadow{animation:shade-in .5s ease-out backwards;animation-delay:calc(var(--d) + .25s)}
+  .map-pin{animation:pin-drop .5s cubic-bezier(.2,.9,.3,1.3) 1s backwards}
+}
+@keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes shade-in{from{opacity:0}to{opacity:1}}
+@keyframes pin-drop{from{opacity:0;translate:0 -18px}to{opacity:1;translate:0 0}}
+@media (prefers-color-scheme:dark){
+  :root{
+    --wall-white-lit:#C9D2E3; --wall-white-mid:#A9B4C9; --wall-white-dark:#8693AB;
+    --wall-cream-lit:#CFC7B6; --wall-cream-mid:#B2A993; --wall-cream-dark:#938A75;
+    --roof-flat:#D5DCE8; --roof-inset:#BCC6D7; --roof-green:#2F6F52; --roof-ridge:#245A42;
+    --floor-line:rgba(15,23,42,.25); --map-shadow:rgba(0,0,0,.35); --tree-hi:#4E8A57; --tree-lo:#24503A; --trunk:#5A4532;
+  }
+}
