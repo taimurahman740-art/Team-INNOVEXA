@@ -58,7 +58,7 @@ img{max-width:100%;display:block}
 .team-chip span{display:block;font-size:12px;color:var(--navy-muted)}
 
 .main{min-width:0;padding:24px 32px 32px;display:flex;flex-direction:column;gap:20px;max-width:1440px;width:100%}
-.page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.page-head{position:relative;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap} /* header popups (notifications, profile) stay above the page */
 .page-title h1{font-size:22px;line-height:1.3;font-weight:650;letter-spacing:-.01em;color:var(--text)}
 .page-title p{margin-top:2px;color:var(--text-2)}
 .page-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -663,4 +663,11 @@ body{background:radial-gradient(1200px 420px at 30% -120px,rgba(37,99,235,.10),t
   .bar-list li{grid-template-columns:minmax(96px,128px) 1fr 36px;gap:10px}
   .bar-name{white-space:normal;overflow:visible;line-height:1.25}  /* full building and department names */
   .column-label{font-size:11.5px}
+}
+
+/* Phones: header popups (notifications, profile) span the width under the header
+   instead of hanging from their button, which pushed them off the left edge. */
+@media (max-width:640px){
+  .page-actions .popover-anchor{position:static}
+  .page-head .popover{left:0;right:0;width:auto;max-width:none}
 }
