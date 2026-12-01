@@ -152,7 +152,7 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
       setSaved(item);
     } catch (err) {
       // A server answer explains what to fix; only a missing answer means connection trouble.
-      setError(err?.network || !err?.message ? "Could not save the report. Check that the campus server is reachable, then try again." : err.message);
+      setError(err?.status && err.message ? err.message : "Could not save the report. Check that the campus server is reachable, then try again.");
     } finally {
       setBusy(false);
     }
