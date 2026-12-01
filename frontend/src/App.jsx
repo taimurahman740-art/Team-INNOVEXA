@@ -312,13 +312,13 @@ export default function App() {
   </main>
   {modal&&<ReportDialog onClose={()=>setModal(false)} onSaved={saved} onTrack={track} initialBuilding={reportOpts.building||""} startWithCamera={!!reportOpts.camera}/>}
   {/* Phones: a native-style tab bar with the camera in the middle. */}
-  <nav className="tabbar" aria-label="Quick navigation">
+  {!modal&&!mobileNavOpen&&<nav className="tabbar" aria-label="Quick navigation">
    <button className={view==="overview"?"active":""} aria-current={view==="overview"?"page":undefined} onClick={()=>go("overview")}><House size={21} aria-hidden="true"/><span>Home</span></button>
    <button className={view==="map"?"active":""} aria-current={view==="map"?"page":undefined} onClick={()=>go("map")}><MapIcon size={21} aria-hidden="true"/><span>Map</span></button>
    <button className="tabbar-camera" onClick={()=>openReport({camera:true})} aria-label="Report with camera"><span><Camera size={26} aria-hidden="true"/></span></button>
    <button className={view==="myreports"?"active":""} aria-current={view==="myreports"?"page":undefined} onClick={()=>go("myreports")}><FileText size={21} aria-hidden="true"/><span>My reports</span></button>
    <button className={view==="notifications"?"active":""} aria-current={view==="notifications"?"page":undefined} onClick={()=>go("notifications")}><Bell size={21} aria-hidden="true"/><span>Alerts</span>{unread.length>0&&<i className="tabbar-badge">{unread.length}</i>}</button>
-  </nav>
+  </nav>}
   <Toast message={toast} onClose={closeToast}/>
  </div>;
 }

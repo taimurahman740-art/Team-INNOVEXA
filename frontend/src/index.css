@@ -1072,3 +1072,10 @@ body,button,input,select,textarea{font-family:inherit}
     --floor-line:rgba(15,23,42,.25); --map-shadow:rgba(0,0,0,.35); --tree-hi:#4E8A57; --tree-lo:#24503A; --trunk:#5A4532;
   }
 }
+
+/* The phone tab bar must never cover a form, dialog, drawer or the open menu.
+   It sits below every overlay, and steps aside while one is open. */
+@media (max-width:760px){
+  .tabbar{z-index:45}
+  body:has(.dialog-backdrop,.drawer-backdrop,.camera-overlay,.nav.open) .tabbar{display:none}
+}
