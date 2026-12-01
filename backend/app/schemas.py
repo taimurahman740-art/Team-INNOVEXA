@@ -66,6 +66,12 @@ class IssueStatusUpdate(BaseModel):
     status: Status
     # Optional work note saved with the update (for example, what was repaired).
     resolution_note: str | None = Field(default=None, max_length=2000)
+class IssueCategoryUpdate(BaseModel):
+    """Staff correct a report's category; the department follows from it."""
+    category: Category
+    reason: str | None = Field(default=None, max_length=200)
+
+
 class PriorityConfirm(BaseModel):
     priority: Priority
 class DuplicateReview(BaseModel):

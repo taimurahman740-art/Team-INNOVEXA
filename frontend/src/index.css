@@ -560,6 +560,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
 
 /* Priority confirmation and model card (feature 5) */
 .priority-confirm{display:grid;gap:10px;margin:6px 0 4px}
+.reroute{display:grid;gap:10px;margin:4px 0 6px}
+.reroute>.btn-ghost{justify-self:start;padding-left:0}
+.reroute-form{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:var(--r);background:var(--subtle)}
+.reroute-form .inline-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.reroute .field-label{display:grid;gap:6px;font-size:13px;font-weight:500;color:var(--text-2)}
+.reroute-log{display:grid;gap:4px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--text-2)}
+.reroute-log li{padding-left:12px;border-left:2px solid var(--blue-100)}
 .priority-confirm .inline-form{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
 .model-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin:0 0 12px}
 .model-facts div{background:var(--surface);padding:12px 14px}

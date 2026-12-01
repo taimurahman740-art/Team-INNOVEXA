@@ -15,7 +15,7 @@ from .models import Escalation, Issue, IssueStatusHistory, ResponseTarget, Staff
 from .schemas import (
     IssueCreate, ImageClassificationRequest, IssueRead, IssuePublicRead,
     IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead,
-    IssueAssignmentUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
+    IssueAssignmentUpdate, IssueCategoryUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
     StaffUserRead, StaffTokenRead, StaffSetupStatus,
     EscalationRead, ResponseTargetRead, ResponseTargetsUpdate,
 )
@@ -332,6 +332,39 @@ def _duplicate_check(db: Session, new: dict) -> dict:
         return {"method": "tfidf_text_cosine+image_feature_cosine", "matches": find_possible_duplicates(new, candidates), "review": None}
     except Exception as exc:  # the check is advisory; a failure must not lose the report
         return {"method": "unavailable", "matches": [], "review": None, "error": type(exc).__name__}
+
+
+@router.patch("/{issue_id}/category", response_model=IssueRead)
+def reroute_issue(issue_id: int, payload: IssueCategoryUpdate, user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    """Move a misrouted report: staff of its current department or an admin pick the right category.
+
+    The department follows from the category, the assignment is cleared (the assignee
+    belongs to the old department), and the change is recorded in ai_analysis.routing_changes.
+    """
+    issue = db.get(Issue, issue_id)
+    if issue is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    if user.role != "admin" and issue.department != user.department:
+        raise HTTPException(status_code=403, detail="Only staff of the report's current department or an administrator can move it.")
+    if payload.category == issue.category:
+        raise HTTPException(status_code=422, detail="The report already has this category.")
+    new_department = suggest_department(payload.category)
+    change = {
+        "from_category": issue.category, "to_category": payload.category,
+        "from_department": issue.department, "to_department": new_department,
+        "by": user.email[:80], "at": datetime.now(timezone.utc).isoformat(),
+        "reason": (payload.reason or "").strip() or None,
+    }
+    analysis = dict(issue.ai_analysis or {})
+    analysis["routing_changes"] = [*analysis.get("routing_changes", []), change][-20:]
+    issue.ai_analysis = analysis  # a new dict, so the JSON column is saved
+    issue.category = payload.category
+    if new_department != issue.department:
+        issue.department = new_department
+        issue.assigned_staff_id = None
+    db.commit()
+    db.refresh(issue)
+    return issue
 
 
 @router.patch("/{issue_id}/priority", response_model=IssueRead)
