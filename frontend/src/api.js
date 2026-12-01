@@ -71,6 +71,8 @@ export const getEscalations = token => request("/issues/escalations",{token});
 export const acknowledgeEscalation = (id,token) => request(`/issues/escalations/${id}/acknowledge`,{method:"POST",token});
 export const runEscalationCheck = token => request("/issues/escalations/check",{method:"POST",token});
 export const rerouteIssue = (id,category,reason,token) => request(`/issues/${id}/category`,{method:"PATCH",token,body:JSON.stringify({category,reason:reason||null})});
+export const getHiddenIssues = token => request("/issues/hidden",{token});
+export const setIssueHidden = (id,hidden,reason,token) => request(`/issues/${id}/visibility`,{method:"PATCH",token,body:JSON.stringify({hidden,reason:reason||null})});
 export const confirmPriority = (id,priority,token) => request(`/issues/${id}/priority`,{method:"PATCH",token,body:JSON.stringify({priority})});
 export const getPriorityModel = token => request("/issues/priority-model",{token});
 export const retrainPriorityModel = token => request("/issues/priority-model/retrain",{method:"POST",token});

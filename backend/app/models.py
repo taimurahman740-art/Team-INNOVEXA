@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import secrets
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, JSON
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, JSON, false
 from sqlalchemy.orm import Mapped, mapped_column
 from .database import Base
 
@@ -44,6 +44,8 @@ class Issue(Base):
     resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Image and fusion details: which model, scores, hazard, routing reason. Advisory only.
     ai_analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Admins hide test or spam reports from public lists, staff lists and statistics; nothing is deleted.
+    is_hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
 

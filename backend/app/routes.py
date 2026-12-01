@@ -15,7 +15,7 @@ from .models import Escalation, Issue, IssueStatusHistory, ResponseTarget, Staff
 from .schemas import (
     IssueCreate, ImageClassificationRequest, IssueRead, IssuePublicRead,
     IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead,
-    IssueAssignmentUpdate, IssueCategoryUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
+    IssueAssignmentUpdate, IssueCategoryUpdate, IssueVisibilityUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
     StaffUserRead, StaffTokenRead, StaffSetupStatus,
     EscalationRead, ResponseTargetRead, ResponseTargetsUpdate,
 )
@@ -114,7 +114,7 @@ def list_staff_users(admin: StaffUser = Depends(require_admin), db: Session = De
 
 @router.get("", response_model=list[IssuePublicRead])
 def list_issues(search: str | None = Query(default=None, max_length=180), db: Session = Depends(get_db)):
-    items = db.scalars(select(Issue).order_by(Issue.created_at.desc())).all()
+    items = db.scalars(select(Issue).where(Issue.is_hidden.is_(False)).order_by(Issue.created_at.desc())).all()
     if search:
         term = search.casefold()
         items = [i for i in items if term in " ".join([i.title, i.category, i.status, i.department or ""]).casefold()]
@@ -143,13 +143,37 @@ def _department_scope(statement, user: StaffUser):
 @router.get("/staff", response_model=list[IssueRead])
 def list_staff_issues(user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
     run_check(db)  # throttled overdue/escalation check (no scheduler on Render's free tier)
-    statement = select(Issue).order_by(Issue.created_at.desc())
+    statement = select(Issue).where(Issue.is_hidden.is_(False)).order_by(Issue.created_at.desc())
     return db.scalars(_department_scope(statement, user)).all()
+
+
+@router.get("/hidden", response_model=list[IssueRead])
+def list_hidden_issues(admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
+    """Reports an administrator hid (tests, spam). Kept so they can be shown again."""
+    return db.scalars(select(Issue).where(Issue.is_hidden.is_(True)).order_by(Issue.created_at.desc())).all()
+
+
+@router.patch("/{issue_id}/visibility", response_model=IssueRead)
+def set_issue_visibility(issue_id: int, payload: IssueVisibilityUpdate, admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
+    """Hide a test or spam report from every list and statistic, or show it again. Nothing is deleted."""
+    issue = db.get(Issue, issue_id)
+    if issue is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    if issue.is_hidden == payload.hidden:
+        return issue
+    analysis = dict(issue.ai_analysis or {})
+    change = {"hidden": payload.hidden, "by": admin.email[:80], "at": datetime.now(timezone.utc).isoformat(), "reason": (payload.reason or "").strip() or None}
+    analysis["visibility_changes"] = [*analysis.get("visibility_changes", []), change][-20:]
+    issue.ai_analysis = analysis  # a new dict, so the JSON column is saved
+    issue.is_hidden = payload.hidden
+    db.commit()
+    db.refresh(issue)
+    return issue
 
 
 @router.get("/resolved", response_model=list[IssueRead])
 def list_resolved_issues(user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
-    statement = select(Issue).where(Issue.status.in_(["Resolved","Closed"])).order_by(Issue.created_at.desc())
+    statement = select(Issue).where(Issue.status.in_(["Resolved","Closed"]), Issue.is_hidden.is_(False)).order_by(Issue.created_at.desc())
     return db.scalars(_department_scope(statement, user)).all()
 
 
@@ -226,7 +250,7 @@ def _escalation_read(e: Escalation, issue: Issue) -> dict:
 def list_escalations(user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
     """Admins see every escalation; staff see those for their department."""
     run_check(db)
-    query = db.query(Escalation, Issue).join(Issue, Issue.id == Escalation.issue_id)
+    query = db.query(Escalation, Issue).join(Issue, Issue.id == Escalation.issue_id).filter(Issue.is_hidden.is_(False))
     if user.role != "admin":
         query = query.filter(Issue.department == user.department)
     return [_escalation_read(e, i) for e, i in query.order_by(Escalation.created_at.desc()).limit(300).all()]
@@ -256,7 +280,7 @@ def acknowledge_escalation(escalation_id: int, user: StaffUser = Depends(get_cur
 @router.get("/analytics/response-times")
 def analytics_response_times(admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
     """Real response and resolution times from status history (administrators only)."""
-    issues = [{"id": i.id, "created_at": i.created_at, "department": i.department, "priority": i.priority} for i in db.scalars(select(Issue)).all()]
+    issues = [{"id": i.id, "created_at": i.created_at, "department": i.department, "priority": i.priority} for i in db.scalars(select(Issue).where(Issue.is_hidden.is_(False))).all()]
     history = [{"issue_id": h.issue_id, "new_status": h.new_status, "changed_at": h.changed_at} for h in db.scalars(select(IssueStatusHistory)).all()]
     return response_time_stats(issues, history)
 
@@ -327,7 +351,7 @@ def create_issue(payload: IssueCreate, db: Session = Depends(get_db)):
 def _duplicate_check(db: Session, new: dict) -> dict:
     """Flag similar open reports for staff review. Never blocks or rejects the new report."""
     try:
-        recent = db.scalars(select(Issue).where(Issue.status.in_(OPEN_STATUSES)).order_by(Issue.created_at.desc()).limit(50)).all()
+        recent = db.scalars(select(Issue).where(Issue.status.in_(OPEN_STATUSES), Issue.is_hidden.is_(False)).order_by(Issue.created_at.desc()).limit(50)).all()
         candidates = [{"id": i.id, "title": i.title, "description": i.description, "department": i.department, "building": i.building, "image_data": i.image_data, "status": i.status} for i in recent]
         return {"method": "tfidf_text_cosine+image_feature_cosine", "matches": find_possible_duplicates(new, candidates), "review": None}
     except Exception as exc:  # the check is advisory; a failure must not lose the report

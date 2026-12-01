@@ -79,7 +79,7 @@ def load_confirmed_rows(db) -> list[dict]:
     """Real reports whose priority a staff member confirmed or corrected: human labels."""
     from .models import Issue
     rows = []
-    for issue in db.query(Issue).filter(Issue.ai_analysis.isnot(None)).order_by(Issue.id.desc()).limit(5000):
+    for issue in db.query(Issue).filter(Issue.ai_analysis.isnot(None), Issue.is_hidden.is_(False)).order_by(Issue.id.desc()).limit(5000):
         confirmed = ((issue.ai_analysis or {}).get("priority") or {}).get("confirmed")
         if confirmed and confirmed.get("value") in PRIORITIES and issue.category in CATEGORIES:
             rows.append({"title": issue.title, "description": issue.description, "location": issue.location,

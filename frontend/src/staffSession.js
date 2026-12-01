@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {
-  acknowledgeEscalation, assignIssue, confirmPriority, rerouteIssue, getPriorityModel, retrainPriorityModel, bootstrapStaffAdmin, changeStaffPassword, createStaffUser, getEscalations, getIssueHistory, getResponseTargets, getResponseTimes, runEscalationCheck, updateResponseTargets,
+  acknowledgeEscalation, assignIssue, confirmPriority, rerouteIssue, getHiddenIssues, setIssueHidden, getPriorityModel, retrainPriorityModel, bootstrapStaffAdmin, changeStaffPassword, createStaffUser, getEscalations, getIssueHistory, getResponseTargets, getResponseTimes, runEscalationCheck, updateResponseTargets,
   getStaffIssues, getStaffSetupStatus, reviewDuplicate, getStaffUsers, loginStaff, resetStaffPassword, setStaffActive,
 } from "./api.js";
 
@@ -14,7 +14,7 @@ const storedSession = () => { try { const v = JSON.parse(sessionStorage.getItem(
  * Staff sign-in and protected data. Lives in App so the sidebar can follow the
  * signed-in role; Staff.jsx creates its own when rendered on its own (tests).
  */
-export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
+export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled = true} = {}) {
   const [setupAvailable, setSetupAvailable] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [bootstrapMode, setBootstrapMode] = useState(false);
@@ -22,6 +22,7 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
   const [user, setUser] = useState(null);
   const [staffIssues, setStaffIssues] = useState(issues);
   const [staffUsers, setStaffUsers] = useState([]);
+  const [hiddenIssues, setHiddenIssues] = useState([]);
   const [timings, setTimings] = useState(null);
   const [targets, setTargets] = useState([]), [escalations, setEscalations] = useState([]);
   const [priorityModel, setPriorityModel] = useState(null);
@@ -61,6 +62,17 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
       setSuccess(`Report #${id} moved to ${item.department}.`); setError("");
       return true;
     } catch (err) { failed(err, "Could not move the report."); return false; }
+  }
+  /** Admins hide a test or spam report from every list and statistic, or show it again. */
+  async function setHiddenOf(id, hidden, reason) {
+    try {
+      const item = await setIssueHidden(id, hidden, reason, token);
+      if (hidden) { setStaffIssues(old => old.filter(x => x.id !== id)); setHiddenIssues(old => [item, ...old.filter(x => x.id !== id)]); }
+      else { setHiddenIssues(old => old.filter(x => x.id !== id)); setStaffIssues(old => [item, ...old.filter(x => x.id !== id)]); }
+      setSuccess(hidden ? `Report #${id} hidden. It no longer appears in lists or statistics.` : `Report #${id} is visible again.`); setError("");
+      onPublicChange?.();
+      return true;
+    } catch (err) { failed(err, hidden ? "Could not hide the report." : "Could not show the report again."); return false; }
   }
   async function retrainModel() {
     try {
@@ -105,7 +117,12 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
     storeSession(session);
     setToken(session.access_token); setUser(session.user); setStaffIssues(records); setStaffUsers(members); setError("");
     loadEscalationData(session.access_token);
-    if (session.user.role === "admin") loadTimings(session.access_token);
+    if (session.user.role === "admin") { loadTimings(session.access_token); loadHidden(session.access_token); }
+  }
+
+  /** Admins: reports hidden as tests or spam (kept, so they can be shown again). */
+  async function loadHidden(t = token) {
+    try { setHiddenIssues((await getHiddenIssues(t)) || []); } catch { setHiddenIssues([]); }
   }
 
   async function signIn({email, password, bootstrapKey, fullName}) {
@@ -122,7 +139,7 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
 
   const signOut = useCallback((notice = "") => {
     storeSession(null);
-    setToken(""); setUser(null); setStaffUsers([]); setStaffIssues(issues); setHistory({}); setTimings(null); setTargets([]); setEscalations([]);
+    setToken(""); setUser(null); setStaffUsers([]); setHiddenIssues([]); setStaffIssues(issues); setHistory({}); setTimings(null); setTargets([]); setEscalations([]);
     setSetupAvailable(false); setBootstrapMode(false); setError(""); setSuccess(notice);
   }, [issues]);
 
@@ -136,7 +153,7 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
   async function refresh() {
     try {
       setStaffIssues(await getStaffIssues(token)); setError("");
-      if (user?.role === "admin") loadTimings(token);
+      if (user?.role === "admin") { loadTimings(token); loadHidden(token); }
       loadEscalationData(token);
     } catch (err) { failed(err, "Could not refresh tasks."); }
   }
@@ -215,7 +232,7 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
   }, [token]);
 
   return {
-    setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, rerouteOf, retrainModel,
+    setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, hiddenIssues, setHiddenOf, rerouteOf, retrainModel,
     error, setError, success, setSuccess, busy,
     signIn, signOut, refresh, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, resetPassword, updateOwnPassword,
   };
