@@ -575,93 +575,156 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
 @media(max-width:900px){.model-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* =====================================================================
-   Visual refresh (styling only; no layout, text or behaviour changes).
-   Idea: a "blueprint" look for a campus-facilities product. One bold
-   element (the overview banner), quieter depth and polish everywhere else.
-   Remove this block to return to the previous look.
+   Theme: light and modern (styling only; no layout, text or behaviour changes).
+   Airy white canvas with a soft pastel glow, frosted-white glass panels, pill
+   buttons, large light numbers. One signature: the overview banner, a pastel
+   mesh that drifts slowly with a gentle sheen. Motion stops when the device
+   asks to reduce motion. Remove this block to return to the plain design above.
    ===================================================================== */
 :root{
-  --blueprint:linear-gradient(135deg,#0B1728 0%,#14243A 45%,#1E3A8A 100%);
-  --grid-lines:repeating-linear-gradient(0deg,rgba(255,255,255,.055) 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,rgba(255,255,255,.055) 0 1px,transparent 1px 28px);
-  --lift:0 1px 2px rgba(15,23,42,.04),0 10px 28px -14px rgba(15,23,42,.18);
-  --lift-strong:0 2px 4px rgba(15,23,42,.05),0 18px 40px -18px rgba(15,23,42,.28);
-  --ai-grad:linear-gradient(135deg,#2563EB,#7C3AED);
+  --canvas:#F5F6FA;
+  --iris:#2A52F0; --iris-2:#5B3CFF;
+  --navy:#0F172A; --navy-deep:#0B1222; --navy-line:rgba(15,23,42,.08); --navy-text:#3D4759; --navy-muted:#5F6879;
+  --blue:var(--iris); --blue-hover:#2249E8; --blue-50:#EEF2FF; --blue-100:#DCE3FF;
+  --bg:var(--canvas); --surface:#FFFFFF; --subtle:#F7F8FB;
+  --text:#0F172A; --text-2:#566074; --border:rgba(15,23,42,.09); --border-strong:rgba(15,23,42,.17);
+  --r-sm:10px; --r:12px; --r-lg:20px;
+  --focus:0 0 0 4px rgba(47,91,255,.22);
+  --soft-shadow:0 1px 2px rgba(15,23,42,.04),0 14px 40px -22px rgba(30,41,90,.22);
+  --iris-grad:linear-gradient(120deg,#2A52F0 0%,#4B47FF 55%,#5B3CFF 100%);
+  --glass-white:rgba(255,255,255,.80);
+  background:var(--canvas);
 }
+html{background:var(--canvas)}
+body{background:transparent}
+/* Soft pastel light behind everything, drifting very slowly */
+body::before{content:"";position:fixed;inset:-15vmax;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(36vmax 28vmax at 12% 8%,rgba(165,190,255,.45),transparent 65%),
+    radial-gradient(32vmax 26vmax at 88% 6%,rgba(214,196,255,.40),transparent 65%),
+    radial-gradient(34vmax 28vmax at 80% 92%,rgba(178,236,222,.38),transparent 65%);
+  animation:glow-drift 40s ease-in-out infinite alternate}
+@keyframes glow-drift{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-2vmax,2vmax,0) scale(1.04)}}
 
-/* Canvas: a faint blue morning light at the top instead of flat grey */
-body{background:radial-gradient(1200px 420px at 30% -120px,rgba(37,99,235,.10),transparent 70%),radial-gradient(900px 380px at 100% 0,rgba(124,58,237,.06),transparent 70%),var(--bg);background-attachment:fixed}
+/* Sidebar: light frosted glass */
+.sidebar{background:rgba(255,255,255,.62);border-right:1px solid rgba(15,23,42,.06);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%)}
+.brand strong{color:var(--text);letter-spacing:.02em}
+.brand span{color:var(--text-2)}
+.brand-mark{background:var(--iris-grad);color:#fff;border-radius:12px;box-shadow:0 8px 20px -8px rgba(75,71,255,.6)}
+.nav-heading{color:#5F6879}
+.nav-link{color:#3D4759;border-radius:12px;transition:background-color .15s,color .15s,box-shadow .15s}
+.nav-link:hover{background:rgba(15,23,42,.045);color:var(--text)}
+.nav-link.active{background:#fff;color:var(--iris);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.06),0 6px 16px -8px rgba(47,91,255,.35)}
+.nav-link.active svg{color:var(--iris);opacity:1}
+.nav-badge{background:var(--blue-50);color:var(--iris)}
+.safety-note{background:#FFF5F5;border:1px solid #FAD4D4;border-radius:14px;color:#7F1D1D}
+.safety-note svg{color:#DC2626}
+.team-chip b{color:var(--text)}
+.team-chip span{color:var(--text-2)}
+.team-avatar,.team-chip .team-avatar{display:grid;place-items:center;background:var(--iris-grad);color:#fff;border-radius:10px}
+.mobile-menu-toggle{color:var(--text);border-color:var(--border-strong);border-radius:12px}
 
-/* Sidebar: deeper navy with a soft glow behind the brand */
-.sidebar{background:radial-gradient(260px 200px at 20% 0,rgba(59,130,246,.22),transparent 70%),linear-gradient(180deg,#14243A 0%,#0B1728 100%)}
-.brand-mark{background:linear-gradient(135deg,#3B82F6,#2563EB 55%,#1D4ED8);box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 8px 20px -6px rgba(59,130,246,.75)}
-.nav-link{transition:background-color .15s,color .15s}
-.nav-link.active{background:linear-gradient(90deg,rgba(59,130,246,.32),rgba(59,130,246,.08));box-shadow:inset 3px 0 0 #60A5FA}
-.nav-link.active svg{color:#93C5FD}
-.safety-note{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:var(--r);padding:10px}
+/* Header */
+.page-title h1{font-size:28px;font-weight:650;letter-spacing:-.035em}
+.conn-pill,.icon-btn,.profile-chip{background:rgba(255,255,255,.85);border-color:var(--border);box-shadow:0 1px 2px rgba(15,23,42,.04);border-radius:999px}
+.avatar{background:var(--iris-grad);color:#fff}
 
-/* Page title */
-.page-title h1{font-size:24px;letter-spacing:-.02em}
+/* Frosted white panels */
+.panel,.metrics,.auth-card,.table-wrap{background:var(--glass-white);border:1px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(15,23,42,.05),var(--soft-shadow)}
+.panel,.metrics,.auth-card{border-radius:var(--r-lg)}
+.table-wrap{border-radius:16px}
+.metric{background:transparent;border-color:rgba(15,23,42,.06)}
+.metric-label{color:var(--text-2);font-weight:500}
+.metric-value{font-size:36px;font-weight:300;letter-spacing:-.04em}
+.popover,.dialog,.drawer{background:rgba(255,255,255,.90);border:1px solid rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(15,23,42,.06),0 30px 80px -24px rgba(30,41,90,.35);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%)}
+.dialog{border-radius:24px}
+.drawer{border-radius:24px 0 0 24px}
+.popover{border-radius:18px}
+.dialog-head,.dialog-foot,.drawer-head,.drawer-foot{background:transparent;border-color:rgba(15,23,42,.06)}
+.dialog-backdrop,.drawer-backdrop{background:rgba(15,23,42,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.toast{background:#0F172A;border-radius:16px;box-shadow:0 20px 50px -20px rgba(15,23,42,.5)}
 
-/* Panels and strips: softer corners and gentle elevation */
-.panel,.metrics,.table-wrap{border-color:#E6EBF2}
-.panel{border-radius:14px;box-shadow:var(--lift)}
-.metrics{border-radius:14px;box-shadow:var(--lift)}
-.metric{background:linear-gradient(180deg,#FFFFFF,#FAFBFE);transition:background-color .15s}
-.metric-value{font-size:30px;letter-spacing:-.03em}
-.metric-label{color:#5B6B82}
+/* Signature: the overview banner as a slowly drifting pastel mesh with a gentle sheen */
+.welcome{position:relative;overflow:hidden;padding:34px 34px;border:1px solid rgba(255,255,255,.95);border-radius:24px;color:var(--text);
+  background:
+    radial-gradient(60% 120% at 0% 0%,rgba(158,184,255,.75),transparent 60%),
+    radial-gradient(55% 120% at 100% 0%,rgba(214,192,255,.70),transparent 60%),
+    radial-gradient(60% 120% at 70% 120%,rgba(170,236,220,.70),transparent 60%),
+    #FFFFFF;
+  background-size:140% 140%;background-position:0% 0%;
+  box-shadow:0 0 0 1px rgba(15,23,42,.05),0 24px 60px -30px rgba(47,91,255,.45);
+  animation:mesh-drift 16s ease-in-out infinite alternate}
+.welcome::after{content:"";position:absolute;top:-50%;bottom:-50%;left:-30%;width:22%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent);transform:skewX(-18deg) translateX(-200%);
+  animation:soft-sheen 9s ease-in-out infinite}
+@keyframes mesh-drift{to{background-position:100% 100%}}
+@keyframes soft-sheen{0%,70%{transform:skewX(-18deg) translateX(-200%)}100%{transform:skewX(-18deg) translateX(700%)}}
+.welcome > *{position:relative;z-index:1}
+.welcome h2{font-size:28px;font-weight:650;line-height:1.2;letter-spacing:-.035em;color:var(--text)}
+.welcome p{color:#3D4759;font-size:15.5px}
+.welcome .btn-secondary{background:rgba(255,255,255,.85);border-color:rgba(255,255,255,1);color:var(--text);box-shadow:0 1px 2px rgba(15,23,42,.06),0 6px 18px -10px rgba(30,41,90,.35)}
+.welcome .btn-secondary:hover:not(:disabled){background:#fff}
 
-/* The one bold element: the overview banner as a blueprint */
-.welcome{position:relative;overflow:hidden;padding:30px 32px;border:0;border-radius:16px;color:#fff;background:var(--grid-lines),radial-gradient(420px 220px at 88% 30%,rgba(96,165,250,.35),transparent 70%),var(--blueprint);box-shadow:var(--lift-strong)}
-.welcome h2{font-size:24px;line-height:1.25;letter-spacing:-.02em;color:#fff}
-.welcome p{color:#C7D7EE;font-size:15px}
-.welcome .btn-secondary{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.28);color:#fff;backdrop-filter:blur(4px)}
-.welcome .btn-secondary:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.45)}
-.welcome .btn-primary{background:#fff;color:#1E3A8A;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}
-.welcome .btn-primary:hover:not(:disabled){background:#EFF4FF}
+/* Pill buttons with a soft shine on hover */
+.btn{border-radius:999px;transition:background-color .15s,border-color .15s,box-shadow .2s,transform .15s,background-position .7s ease}
+.btn-primary{color:#fff;border:0;box-shadow:0 8px 22px -10px rgba(75,71,255,.75),inset 0 1px 0 rgba(255,255,255,.25);
+  background-image:linear-gradient(100deg,transparent 38%,rgba(255,255,255,.35) 50%,transparent 62%),var(--iris-grad);
+  background-size:260% 100%,100% 100%;background-position:130% 0,0 0;background-repeat:no-repeat}
+.btn-primary:hover:not(:disabled){background-image:linear-gradient(100deg,transparent 38%,rgba(255,255,255,.35) 50%,transparent 62%),var(--iris-grad);background-position:-30% 0,0 0;transform:translateY(-1px)}
+.btn-secondary{background:#fff;border-color:var(--border-strong);box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.btn-secondary:hover:not(:disabled){background:#fff;border-color:rgba(47,91,255,.45);transform:translateY(-1px)}
+.btn-ghost:hover:not(:disabled){background:rgba(15,23,42,.05)}
+.segmented{background:rgba(15,23,42,.05);border-color:transparent;border-radius:999px}
+.segmented button{border-radius:999px}
+.segmented button.active{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(15,23,42,.08),0 4px 10px -6px rgba(15,23,42,.25)}
 
-/* Buttons */
-.btn-primary{background:linear-gradient(180deg,#3B82F6,#2563EB);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 16px -8px rgba(37,99,235,.8)}
-.btn-primary:hover:not(:disabled){background:linear-gradient(180deg,#2F76F0,#1D4ED8)}
-.btn-secondary{box-shadow:0 1px 2px rgba(15,23,42,.05)}
+/* Fields */
+input,select,textarea{border-radius:12px;border-color:rgba(15,23,42,.14);background:#fff}
+input:focus,select:focus,textarea:focus{border-color:rgba(47,91,255,.6)}
 
-/* Tables: clearer rows */
-.table th{background:#F7F9FC}
-.table tbody tr:hover td{background:#F5F8FF}
-.cell-id{color:var(--blue);font-weight:600}
+/* Tables */
+.table th{background:transparent;color:var(--text-2);font-weight:600;border-color:rgba(15,23,42,.07)}
+.table td{border-color:rgba(15,23,42,.06)}
+.table tbody tr:hover td{background:rgba(47,91,255,.035)}
+.cell-id{color:var(--iris);font-weight:600}
 
-/* Badges: in-progress gets the brand gradient */
-.badge-status-in-progress{background:linear-gradient(135deg,#3B82F6,#2563EB)}
+/* Badges: soft pills */
+.badge{border-radius:999px}
+.badge-status-in-progress{background:var(--blue-50);color:#2340C8;border-color:var(--blue-100)}
+.badge-status-escalated{background:#FEECEC;color:#B42318;border-color:#FAD4D4}
 
-/* AI: one gradient (blue to violet) marks every AI result */
-.ai-panel{border:1.5px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--ai-grad) border-box;box-shadow:0 12px 32px -18px rgba(91,33,182,.45)}
-.ai-title svg{color:#7C3AED}
-.dropzone{background:linear-gradient(180deg,#FAFBFF,#F3F6FD);border-color:#C7D2FE}
-.dropzone-icon{background:var(--ai-grad);border:0;color:#fff;box-shadow:0 10px 22px -10px rgba(91,33,182,.7)}
+/* AI: a light iris-to-violet edge */
+.ai-panel{border:1px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,#9DB0FF,#C3A8FF,#9FE3D5) border-box;box-shadow:0 18px 50px -30px rgba(91,60,255,.45);border-radius:20px}
+.ai-title svg{color:var(--iris-2)}
+.dropzone{background:rgba(255,255,255,.7);border:1.5px dashed rgba(47,91,255,.35);border-radius:20px}
+.dropzone:hover,.dropzone.dragging{background:#fff;border-color:var(--iris)}
+.dropzone-icon{background:var(--iris-grad);border:0;color:#fff;box-shadow:0 10px 24px -10px rgba(75,71,255,.7)}
 
-/* Dialogs, drawers, popovers, toasts */
-.dialog-backdrop,.drawer-backdrop{backdrop-filter:blur(3px)}
-.dialog{border-radius:16px}
-.popover{border-radius:12px;box-shadow:var(--lift-strong)}
-.toast{background:linear-gradient(135deg,#14243A,#0B1728);border:1px solid rgba(255,255,255,.08)}
+/* Charts */
+.bar-track{background:rgba(15,23,42,.06);border-radius:999px}
+.bar-fill{background:var(--iris-grad);border-radius:999px}
+.bar-high{background:linear-gradient(90deg,#F87171,#DC2626)}
+.bar-medium{background:linear-gradient(90deg,#FBBF24,#D97706)}
+.bar-low{background:#A7B0C2}
+.column-bar{background:linear-gradient(180deg,#7C8CFF,#2F5BFF);border-radius:6px 6px 2px 2px}
 
-/* Staff sign-in card */
-.auth-card{box-shadow:var(--lift-strong)}
-.auth-icon{background:var(--blueprint);color:#93C5FD}
+/* Tracking, sign-in */
+.stepper li.done .step-dot{background:var(--iris-grad);border-color:transparent}
+.stepper li.done::before,.stepper li.current::before{background:var(--iris-grad)}
+.auth-icon{background:var(--iris-grad);color:#fff}
 
-/* One quiet entrance when a page opens */
+/* One short entrance when a page opens ("backwards": nothing stays behind afterwards) */
 @media (prefers-reduced-motion:no-preference){
-  /* "backwards", not "both": a transform left after the animation would trap fixed overlays (drawers, dialogs) inside the page. */
-  .main > *{animation:rise-in .32s ease-out backwards}
+  .main > *{animation:rise-in .3s ease-out backwards}
   .main > *:nth-child(2){animation-delay:.03s}
   .main > *:nth-child(3){animation-delay:.06s}
-  .main > *:nth-child(4){animation-delay:.09s}
   @keyframes rise-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .main > .welcome{animation:rise-in .3s ease-out backwards,mesh-drift 16s ease-in-out infinite alternate}
 }
-
-/* Small screens: keep the banner comfortable */
 @media (max-width:640px){
-  .welcome{padding:22px 20px}
-  .welcome h2{font-size:20px}
+  .welcome{padding:26px 20px;border-radius:20px}
+  .welcome h2{font-size:22px}
+  .page-title h1{font-size:24px}
 }
 
 /* Design audit fixes: small screens */
