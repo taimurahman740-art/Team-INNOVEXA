@@ -1,0 +1,107 @@
+"""Campus map, "me too", repair photos, parcel-style tracking and photo hazard boxes."""
+import base64
+import os
+import unittest
+from unittest.mock import patch
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from app.campus import match_building
+from app.database import Base, get_db
+from app.image_recognition import interpret_vision_answer
+from app.routes import router
+
+PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\0" * 40).decode()
+
+
+class CampusMatchTests(unittest.TestCase):
+    def test_building_names_and_short_forms(self):
+        self.assertEqual(match_building("Tongmyong University Library"), 10)
+        self.assertEqual(match_building("중앙도서관 3층"), 10)
+        self.assertEqual(match_building("ICT 1관 204호"), 15)
+        self.assertEqual(match_building("ict building #2"), 13)
+        self.assertEqual(match_building("국제대학 본관"), 19)  # not the main office (본관)
+        self.assertEqual(match_building("본관 1층"), 1)
+        self.assertEqual(match_building(None, "Student Union, 2F"), 6)
+
+    def test_unknown_places_are_not_guessed(self):
+        self.assertIsNone(match_building("Engineering Building"))
+        self.assertIsNone(match_building("", None))
+
+
+class PhotoBoxTests(unittest.TestCase):
+    def test_boxes_are_kept_only_when_valid(self):
+        answer = {"category": "Electrical", "match": "strong", "issue_box": [100, 200, 600, 700],
+                  "hazards": [{"key": "exposed_wiring", "visible": "clear", "box": [120, 220, 500, 650]},
+                              {"key": "broken_glass", "visible": "possible", "box": [900, 10, 800, 20]}]}
+        result = interpret_vision_answer(answer, "test-model")
+        self.assertEqual(result["issue_box"], [100, 200, 600, 700])
+        self.assertEqual(result["hazard"]["box"], [120, 220, 500, 650])
+        self.assertNotIn("box", result["other_hazards"][0])  # ymin > ymax: dropped, not guessed
+
+
+class CampusFeatureApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        self.Session = sessionmaker(bind=self.engine, autoflush=False, autocommit=False)
+        Base.metadata.create_all(bind=self.engine)
+
+        def override_get_db():
+            db = self.Session()
+            try:
+                yield db
+            finally:
+                db.close()
+        app = FastAPI(); app.include_router(router); app.dependency_overrides[get_db] = override_get_db
+        self.client = TestClient(app)
+        self.env = patch.dict(os.environ, {"STAFF_TOKEN_SECRET": "test-secret-value-with-at-least-32-characters", "STAFF_BOOTSTRAP_KEY": "test-bootstrap-key"})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop(); self.client.close(); Base.metadata.drop_all(bind=self.engine); self.engine.dispose()
+
+    def report(self, **overrides):
+        data = {"title": "Light flickering in corridor", "description": "The corridor light flickers all day.", "location": "Library, Floor 3", "building": "Library", "category": "Electrical"}
+        data.update(overrides)
+        r = self.client.post("/issues", json=data); self.assertEqual(r.status_code, 201, r.text); return r.json()
+
+    def admin_token(self):
+        r = self.client.post("/issues/staff/bootstrap", json={"bootstrap_key": "test-bootstrap-key", "email": "admin@campus.test", "full_name": "Campus Admin", "password": "secure-admin-password", "department": "Campus Administration"})
+        self.assertEqual(r.status_code, 201, r.text); return r.json()["access_token"]
+
+    def test_campus_map_counts_open_reports_per_building(self):
+        self.report(); self.report(building="ICT 1관", location="ICT 1관 204호", category="IT")
+        self.report(building="Somewhere else", location="Unknown spot")
+        data = self.client.get("/issues/campus-map").json()
+        by_id = {b["id"]: b for b in data["buildings"]}
+        self.assertEqual(by_id[10]["open"], 1); self.assertEqual(by_id[15]["categories"], {"IT": 1})
+        self.assertEqual(data["other_open"], 1)
+        self.assertNotIn("title", str(data))  # counts only
+
+    def test_me_too_counts_each_device_once_and_raises_priority(self):
+        issue = self.report(priority="Low")
+        first = self.client.post(f"/issues/{issue['id']}/me-too", json={"device_id": "device-aaaaaaaa"}).json()
+        again = self.client.post(f"/issues/{issue['id']}/me-too", json={"device_id": "device-aaaaaaaa"}).json()
+        self.assertEqual((first["count"], again["count"]), (1, 1))
+        for n in ("bbbbbbbb", "cccccccc"):
+            last = self.client.post(f"/issues/{issue['id']}/me-too", json={"device_id": "device-" + n}).json()
+        self.assertEqual(last["count"], 3)
+        if issue["priority"] == "Low":
+            self.assertEqual(last["priority"], "Medium")
+        public = self.client.get("/issues").json()[0]
+        self.assertEqual(public["me_too"], 3)
+        self.assertEqual(self.client.post(f"/issues/{issue['id']}/me-too", json={"device_id": "bad id!"}).status_code, 422)
+
+    def test_repair_photo_and_parcel_tracking(self):
+        token = self.admin_token(); issue = self.report(image_data=PNG)
+        tracked = self.client.get("/issues/track/" + issue["tracking_code"]).json()
+        self.assertEqual(tracked["photo"], PNG); self.assertIsNone(tracked["resolution_image"]); self.assertFalse(tracked["assigned"])
+        bad = self.client.patch(f"/issues/{issue['id']}/status", headers={"Authorization": "Bearer " + token}, json={"status": "Resolved", "resolution_image": "data:image/png;base64,AAAA"})
+        self.assertEqual(bad.status_code, 422)
+        ok = self.client.patch(f"/issues/{issue['id']}/status", headers={"Authorization": "Bearer " + token}, json={"status": "Resolved", "resolution_image": PNG})
+        self.assertEqual(ok.status_code, 200, ok.text)
+        after = self.client.get("/issues/track/" + issue["tracking_code"]).json()
+        self.assertEqual(after["resolution_image"], PNG); self.assertIsNone(after["expected_hours"])
+        self.assertEqual(self.client.post(f"/issues/{issue['id']}/me-too", json={"device_id": "device-aaaaaaaa"}).status_code, 409)

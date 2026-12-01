@@ -158,9 +158,9 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
     } catch (err) { failed(err, "Could not refresh tasks."); }
   }
 
-  async function changeStatus(id, status, note) {
+  async function changeStatus(id, status, note, photo) {
     try {
-      const item = await onUpdate(id, status, token, note);
+      const item = await (photo ? onUpdate(id, status, token, note, photo) : onUpdate(id, status, token, note));
       setStaffIssues(old => old.map(x => (x.id === id ? item : x)));
       setHistory(old => ({...old, [id]: undefined}));
       setError(""); // the app shows a toast for status changes, so no second banner here

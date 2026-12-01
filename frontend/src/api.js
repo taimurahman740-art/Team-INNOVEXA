@@ -77,3 +77,7 @@ export const confirmPriority = (id,priority,token) => request(`/issues/${id}/pri
 export const getPriorityModel = token => request("/issues/priority-model",{token});
 export const retrainPriorityModel = token => request("/issues/priority-model/retrain",{method:"POST",token});
 export const getResponseTimes = (token) => request("/issues/analytics/response-times",{token});
+export const getCampusMap = () => request("/issues/campus-map");
+export const sendMeToo = (id, device_id) => request(`/issues/${id}/me-too`, {method:"POST", body:JSON.stringify({device_id})});
+// The repair photo is optional and only sent when given.
+export const patchStatusWithPhoto = (id,status,token,resolution_note,resolution_image) => request(`/issues/${id}/status`,{method:"PATCH",token,body:JSON.stringify({status,...(resolution_note!==undefined?{resolution_note}:{}),...(resolution_image?{resolution_image}:{})})});

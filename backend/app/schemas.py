@@ -17,6 +17,8 @@ class ImageHazard(BaseModel):
     risk_points: int = Field(default=0, ge=0, le=5)
     type: str | None = Field(default=None, max_length=20)
     emergency: bool = False
+    # Where the hazard is in the photo: [ymin, xmin, ymax, xmax], 0-1000. Shown as a tag on the photo.
+    box: list[int] | None = Field(default=None, min_length=4, max_length=4)
 
 
 class ImageAnalysis(BaseModel):
@@ -35,6 +37,7 @@ class ImageAnalysis(BaseModel):
     suggested_title: str | None = Field(default=None, max_length=120)
     suggested_description: str | None = Field(default=None, max_length=600)
     model: str | None = Field(default=None, max_length=120)
+    issue_box: list[int] | None = Field(default=None, min_length=4, max_length=4)
 
 
 class IssueCreate(BaseModel):
@@ -66,6 +69,19 @@ class IssueStatusUpdate(BaseModel):
     status: Status
     # Optional work note saved with the update (for example, what was repaired).
     resolution_note: str | None = Field(default=None, max_length=2000)
+    # Optional photo of the finished repair, shown to the reporter next to their own photo.
+    resolution_image: str | None = Field(default=None, max_length=2_800_000)
+
+
+class MeTooRequest(BaseModel):
+    """"Me too" from a student who sees the same problem. The device id is random and anonymous."""
+    device_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class MeTooRead(BaseModel):
+    count: int
+    joined: bool
+    priority: str
 class IssueCategoryUpdate(BaseModel):
     """Staff correct a report's category; the department follows from it."""
     category: Category
@@ -184,6 +200,7 @@ class IssuePublicRead(BaseModel):
     status: str
     department: str | None = None
     created_at: datetime
+    me_too: int = 0
 class IssueStatusHistoryRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -206,3 +223,23 @@ class IssueTrackingRead(BaseModel):
     department: str | None = None
     created_at: datetime
     history: list[IssueTrackingEventRead] = Field(default_factory=list)
+    # Parcel-style tracking: who has it, when similar reports were usually fixed, before and after photos.
+    assigned: bool = False
+    me_too: int = 0
+    expected_hours: float | None = None
+    expected_basis: str | None = None
+    photo: str | None = None
+    resolution_image: str | None = None
+
+
+class CampusBuildingRead(BaseModel):
+    id: int
+    open: int
+    in_progress: int
+    high: int
+    categories: dict[str, int]
+
+
+class CampusMapRead(BaseModel):
+    buildings: list[CampusBuildingRead]
+    other_open: int
