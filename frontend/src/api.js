@@ -30,14 +30,23 @@ async function request(path, options = {}) {
       },
     });
   } catch (err) {
-    if (err?.name === "AbortError") throw new Error("The server took too long to respond. Please try again.");
-    throw err;
+    const error = new Error(err?.name === "AbortError"
+      ? "The server took too long to respond. Please try again."
+      : "Cannot reach the campus server. Check your internet connection and try again.");
+    error.network = true; // no answer from the server (offline, asleep or blocked)
+    throw error;
   } finally {
     clearTimeout(timer);
   }
-  if (!response.ok) throw new Error(errorMessage(await response.text(), response.status));
+  if (!response.ok) {
+    const error = new Error(errorMessage(await response.text(), response.status));
+    error.status = response.status; // the server answered, so its message is meaningful
+    throw error;
+  }
   return response.json();
 }
+
+export const API_BASE = BASE;
 export const getIssues = () => request("/issues");
 export const postIssue = (issue) => request("/issues", {method:"POST",body:JSON.stringify(issue)});
 export const classifyImage = (image_data) => request("/issues/image-classification", {method:"POST",body:JSON.stringify({image_data})});

@@ -243,6 +243,8 @@ def acknowledge_escalation(escalation_id: int, user: StaffUser = Depends(get_cur
     if escalation is None:
         raise HTTPException(status_code=404, detail="Escalation not found")
     issue = db.get(Issue, escalation.issue_id)
+    if issue is None:
+        raise HTTPException(status_code=404, detail="The report for this escalation no longer exists.")
     if user.role != "admin" and issue.department != user.department:
         raise HTTPException(status_code=403, detail="This escalation is outside your department.")
     if escalation.acknowledged_at is None:
