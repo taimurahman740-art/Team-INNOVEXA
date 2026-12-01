@@ -42,7 +42,7 @@ const PRINCIPLES = [
 function Flow() {
   const node = (Icon, title, text) => <div className="flow-node"><Icon size={20} aria-hidden="true"/><strong>{title}</strong><span>{text}</span></div>;
   return (
-    <div className="flow" role="img" aria-label="Architecture: students, staff and administrators use the React PWA, which calls the FastAPI backend on Render. The backend stores data in Neon PostgreSQL, runs the text, priority, duplicate and escalation models, and calls Hugging Face for photo analysis.">
+    <div className="flow" role="img" aria-label="Architecture: students, staff and administrators use the React PWA, which calls the FastAPI backend on Render. The backend stores data in Neon PostgreSQL, runs the text, priority, duplicate and escalation models, and calls Google Gemini (Hugging Face as backup) for photo analysis.">
       {node(Users, "Students, staff, admins", "Phone or desktop browser")}
       <ArrowRight className="flow-arrow" size={20} aria-hidden="true"/>
       {node(Monitor, "INNOVEXA web app", "React PWA on Render")}

@@ -4,6 +4,7 @@ import {classifyImage, postIssue} from "./api.js";
 import {describeAnalysis, reportPayload} from "./reportForm.js";
 import {prepareImage} from "./imageResize.js";
 import CameraCapture, {prefersNativeCamera} from "./CameraCapture.jsx";
+import {say} from "./i18n.js";
 import {CATEGORIES, DEPARTMENT_BY_CATEGORY, categoryName} from "./ui.js";
 import {AiTag, CategoryTag, PriorityBadge, SeverityBadge, StatusBadge, StrengthIndicator} from "./components.jsx";
 
@@ -35,7 +36,7 @@ function AnalysisPanel({form, state, onUseCategory, onRemove}) {
           {r.other_hazards?.length > 0 && <p className="ai-alternatives">Also possible: {r.other_hazards.map(h => h.label).join(", ")}</p>}
           {r.top_categories?.length > 1 && <p className="ai-alternatives">Other possibilities: {r.top_categories.slice(1).map(t => categoryName(t.category)).join(", ")}</p>}
           {form.category !== r.category
-            ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => onUseCategory(r.category)}><CheckCircle2 size={14}/>Use {categoryName(r.category)} as category</button>
+            ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => onUseCategory(r.category)}><CheckCircle2 size={14}/>{`Use ${categoryName(r.category)} as category`}</button>
             : <p className="ai-applied"><CheckCircle2 size={14} aria-hidden="true"/>Category set to {categoryName(r.category)}</p>}
         </>}
         <p className="ai-disclaimer">Zero-shot vision-language model, not trained on campus photos. Match strength is the model’s own stated certainty, not a measured accuracy. Hazards are confirmed by staff.</p>
@@ -90,7 +91,7 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
   const dirty = !saved && Object.entries(form).some(([k, v]) => k !== "image_analysis" && v);
   // A stray click outside the form or the Escape key must not throw away a half-written report.
   const requestClose = () => {
-    if (!dirty || window.confirm("Discard this report? What you entered will be lost.")) onClose();
+    if (!dirty || window.confirm(say("Discard this report? What you entered will be lost."))) onClose();
   };
   const closeRef = useRef(requestClose);
   closeRef.current = requestClose;
