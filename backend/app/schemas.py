@@ -66,6 +66,12 @@ class IssueStatusUpdate(BaseModel):
     status: Status
     # Optional work note saved with the update (for example, what was repaired).
     resolution_note: str | None = Field(default=None, max_length=2000)
+class IssueVisibilityUpdate(BaseModel):
+    """Admins hide a test or spam report (or show it again). Nothing is deleted."""
+    hidden: bool
+    reason: str | None = Field(default=None, max_length=200)
+
+
 class PriorityConfirm(BaseModel):
     priority: Priority
 class DuplicateReview(BaseModel):
@@ -161,6 +167,7 @@ class IssueRead(BaseModel):
     equipment: str | None = None
     resolution_note: str | None = None
     ai_analysis: dict | None = None
+    is_hidden: bool = False
     created_at: datetime
 class IssuePublicRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)

@@ -9,7 +9,7 @@ import * as api from "./api.js";
 vi.mock("./api.js",()=>({
   getStaffSetupStatus:vi.fn(),loginStaff:vi.fn(),bootstrapStaffAdmin:vi.fn(),
   getStaffIssues:vi.fn(),getStaffUsers:vi.fn(),createStaffUser:vi.fn(),
-  assignIssue:vi.fn(),getIssueHistory:vi.fn(),
+  assignIssue:vi.fn(),getIssueHistory:vi.fn(),getHiddenIssues:vi.fn(()=>Promise.resolve([])),setIssueHidden:vi.fn(),
   changeStaffPassword:vi.fn(),setStaffActive:vi.fn(),resetStaffPassword:vi.fn(),
   getResponseTimes:vi.fn(()=>Promise.resolve(null)),
   reviewDuplicate:vi.fn(),
@@ -54,6 +54,33 @@ describe("individual staff task centre",()=>{
     expect(await screen.findByText("Your session has expired. Please sign in again.")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(sessionStorage.getItem("innovexa-staff-session")).toBeNull();
+  });
+
+  it("lets an administrator hide a test report and show it again",async()=>{
+    const user=userEvent.setup();
+    api.getStaffSetupStatus.mockResolvedValue({setup_available:false});
+    api.loginStaff.mockResolvedValue(session(adminUser));
+    api.getStaffIssues.mockResolvedValue([issue]);
+    api.getStaffUsers.mockResolvedValue([]);
+    api.getHiddenIssues.mockResolvedValue([]);
+    api.getIssueHistory.mockResolvedValue([]);
+    const hidden={...issue,is_hidden:true,ai_analysis:{visibility_changes:[{hidden:true,by:"admin@campus.test",at:"2026-01-01T00:00:00Z",reason:"Test report"}]}};
+    api.setIssueHidden.mockResolvedValueOnce(hidden).mockResolvedValueOnce({...hidden,is_hidden:false});
+    render(<Staff issues={[issue]} live onUpdate={vi.fn()}/>);
+    await user.type(await screen.findByLabelText("Email"),"admin@campus.test");
+    await user.type(screen.getByLabelText("Password"),"secure-admin-password");
+    await user.click(screen.getByRole("button",{name:"Sign in"}));
+    await user.click(await screen.findByRole("tab",{name:/Tasks/}));
+    await user.click((await screen.findAllByRole("button",{name:new RegExp(`Details for report #${issue.id}`)}))[0]);
+    await user.click(await screen.findByRole("button",{name:"Test or spam? Hide this report"}));
+    await user.type(screen.getByLabelText(/Reason/),"Test report");
+    await user.click(screen.getByRole("button",{name:"Hide report"}));
+    expect(api.setIssueHidden).toHaveBeenCalledWith(issue.id,true,"Test report","test-session-token");
+    expect(await screen.findByText(`Report #${issue.id} hidden. It no longer appears in lists or statistics.`)).toBeInTheDocument();
+    expect(screen.getByRole("heading",{name:"Hidden reports"})).toBeInTheDocument();
+    await user.click(screen.getByRole("button",{name:"Show again"}));
+    expect(api.setIssueHidden).toHaveBeenLastCalledWith(issue.id,false,undefined,"test-session-token");
+    expect(await screen.findByText(`Report #${issue.id} is visible again.`)).toBeInTheDocument();
   });
 
   it("keeps the staff session after a page reload in the same tab",async()=>{
