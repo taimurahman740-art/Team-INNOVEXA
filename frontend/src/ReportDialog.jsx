@@ -79,8 +79,15 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
   const [dragging, setDragging] = useState(false);
   const [saved, setSaved] = useState(null);
   const firstField = useRef(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const photoRequest = useRef(0); // only the latest photo's analysis may fill the form
+  const autoFilled = useRef({title: "", description: ""});
+  const dirty = !saved && Object.entries(form).some(([k, v]) => k !== "image_analysis" && v);
+  // A stray click outside the form or the Escape key must not throw away a half-written report.
+  const requestClose = () => {
+    if (!dirty || window.confirm("Discard this report? What you entered will be lost.")) onClose();
+  };
+  const closeRef = useRef(requestClose);
+  closeRef.current = requestClose;
 
   useEffect(() => {
     firstField.current?.focus();
@@ -91,29 +98,49 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
 
   const textRequired = !form.image_data || !form.image_analysis || !!form.image_analysis.needs_more_info;
 
+  // Text the photo suggested is cleared again when that photo goes, unless the reporter edited it.
+  const withoutAutoFill = old => ({
+    ...old,
+    title: old.title === autoFilled.current.title ? "" : old.title,
+    description: old.description === autoFilled.current.description ? "" : old.description,
+  });
+
   async function handleFile(file) {
     if (!file) return;
     setError("");
+    const request = ++photoRequest.current;
     let imageData;
     try {
       imageData = await prepareImage(file);
     } catch (err) {
-      setError(err.message);
+      if (request === photoRequest.current) setError(err.message);
       return;
     }
-    setForm(old => ({...old, image_data: imageData, image_analysis: null}));
+    if (request !== photoRequest.current) return;
+    setForm(old => ({...withoutAutoFill(old), image_data: imageData, image_analysis: null}));
+    autoFilled.current = {title: "", description: ""};
     setAnalysis({status: "loading", message: ""});
     try {
       const result = await classifyImage(imageData);
-      setForm(old => ({
-        ...old, image_analysis: result,
-        title: old.title || (result.needs_more_info ? "" : result.suggested_title || ""),
-        description: old.description || (result.needs_more_info ? "" : result.suggested_description || ""),
-      }));
+      if (request !== photoRequest.current) return; // the photo was removed or replaced meanwhile
+      setForm(old => {
+        const title = old.title || (result.needs_more_info ? "" : result.suggested_title || "");
+        const description = old.description || (result.needs_more_info ? "" : result.suggested_description || "");
+        autoFilled.current = {title: old.title ? "" : title, description: old.description ? "" : description};
+        return {...old, image_analysis: result, title, description};
+      });
       setAnalysis(describeAnalysis(result));
     } catch (err) {
+      if (request !== photoRequest.current) return;
       setAnalysis({status: "unavailable", message: `${err.message || "Image recognition is unavailable."} Describe the issue and choose a category instead.`});
     }
+  }
+
+  function removePhoto() {
+    photoRequest.current += 1;
+    setForm(old => ({...withoutAutoFill(old), image_data: null, image_analysis: null}));
+    autoFilled.current = {title: "", description: ""};
+    setAnalysis({status: "idle", message: ""});
   }
 
   async function submit(e) {
@@ -124,7 +151,8 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
       onSaved(item);
       setSaved(item);
     } catch (err) {
-      setError(err?.message && /photo|title|description/i.test(err.message) ? err.message : "Could not save the report. Check that the campus server is reachable, then try again.");
+      // A server answer explains what to fix; only a missing answer means connection trouble.
+      setError(err?.network || !err?.message ? "Could not save the report. Check that the campus server is reachable, then try again." : err.message);
     } finally {
       setBusy(false);
     }
@@ -133,12 +161,12 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
   const set = key => e => setForm({...form, [key]: e.target.value});
 
   return (
-    <div className="dialog-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="dialog-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) requestClose(); }}>
       <section className={`dialog ${saved ? "dialog-small" : ""}`} role="dialog" aria-modal="true" aria-labelledby="report-title">
         {saved ? <Submitted issue={saved} onClose={onClose} onTrack={onTrack}/> : <>
         <header className="dialog-head">
           <div><h2 id="report-title">Report an issue</h2><p>Add a photo, a description, or both. Staff review every report.</p></div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={20}/></button>
+          <button type="button" className="icon-btn" onClick={requestClose} aria-label="Close"><X size={20}/></button>
         </header>
         <form onSubmit={submit} className="dialog-form">
           <div className="dialog-body">
@@ -156,7 +184,7 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
                   </label>
                 : <AnalysisPanel form={form} state={analysis}
                     onUseCategory={c => setForm(old => ({...old, category: c}))}
-                    onRemove={() => { setForm(old => ({...old, image_data: null, image_analysis: null})); setAnalysis({status: "idle", message: ""}); }}/>}
+                    onRemove={removePhoto}/>}
             </section>
             <section className="report-fields" aria-label="Report details">
               <label className="field">Issue title

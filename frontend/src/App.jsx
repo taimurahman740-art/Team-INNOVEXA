@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Activity, AlertTriangle, Info, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
-import {getIssueTracking, getIssues, patchStatus} from "./api.js";
+import {API_BASE, getIssueTracking, getIssues, patchStatus} from "./api.js";
 import Staff from "./Staff.jsx";
 import TrackIssue from "./TrackIssue.jsx";
 import SystemOverview from "./SystemOverview.jsx";
@@ -48,17 +48,23 @@ export default function App() {
   let active = true;
   let wasOnline = navigator.onLine;
 
+  // Any answer counts as online. Google is checked first; if a network blocks it,
+  // the app's own server is asked before the app reports being offline.
+  const reachable = async url => {
+   try { await fetch(url, { method: "GET", mode: "no-cors", cache: "no-store" }); return true; }
+   catch { return false; }
+  };
+
   const checkConnection = async () => {
    try {
-    const response = await fetch(
-     "https://www.google.com/generate_204",
-     { method: "GET", mode: "no-cors", cache: "no-store" }
-    );
+    if (!(await reachable("https://www.google.com/generate_204")) && !(await reachable(`${API_BASE}/health`))) throw new Error("offline");
 
     if (active) {
      setIsOnline(true);
      if (!wasOnline) {
       setConnectionMessage("Internet connection restored.");
+      // The "restored" note is good news; it fades after a few seconds.
+      setTimeout(() => { if (active) setConnectionMessage(m => (m === "Internet connection restored." ? "" : m)); }, 5000);
      }
      wasOnline = true;
     }
@@ -101,12 +107,23 @@ export default function App() {
  const session=useStaffSession({issues,onUpdate:update});
  const staffUser=session.user,isAdmin=staffUser?.role==="admin";
 
+ const loadingIssues=useRef(false);
  const refresh=useCallback(async()=>{
+  if(loadingIssues.current)return; // one request at a time while the server wakes up
+  loadingIssues.current=true;
   try{setIssues(await getIssues());setLive(true);setNotice("Connected: reports are loaded from the database.");}
-  catch{setLive(false);setNotice("Backend unavailable. Demo records are shown; submissions will not be saved.");}
-  finally{setLoading(false);}
+  catch{setLive(false);setNotice("The campus server is waking up or unreachable. Sample records are shown until it answers; the app keeps trying.");}
+  finally{setLoading(false);loadingIssues.current=false;}
  },[]);
  useEffect(()=>{refresh();},[refresh]);
+ // The free server can take about a minute to wake up. Until it answers, try again
+ // every 15 seconds (for up to 5 minutes) instead of staying on sample records.
+ useEffect(()=>{
+  if(live)return undefined;
+  let attempts=0;
+  const timer=setInterval(()=>{attempts+=1;if(attempts>20){clearInterval(timer);return;}refresh();},15000);
+  return()=>clearInterval(timer);
+ },[live,refresh]);
 
  const refreshMine=useCallback(async()=>{
   const list=loadMyReports();

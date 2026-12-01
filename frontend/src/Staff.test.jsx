@@ -15,7 +15,7 @@ vi.mock("./api.js",()=>({
   reviewDuplicate:vi.fn(),
   getResponseTargets:vi.fn(()=>Promise.resolve([])),updateResponseTargets:vi.fn(),getEscalations:vi.fn(()=>Promise.resolve([])),acknowledgeEscalation:vi.fn(),runEscalationCheck:vi.fn(),confirmPriority:vi.fn(),getPriorityModel:vi.fn(()=>Promise.resolve(null)),retrainPriorityModel:vi.fn(),
 }));
-afterEach(()=>{cleanup();vi.clearAllMocks();});
+afterEach(()=>{sessionStorage.clear();cleanup();vi.clearAllMocks();});
 
 const issue={id:42,title:"Broken classroom light",description:"The light is not working.",category:"Electrical",priority:"High",status:"Submitted",location:"Engineering Building, Room 101",department:"Electrical Maintenance",assigned_staff_id:null,risk_level:"Low",risk_score:0,risk_reasons:[],created_at:"2026-01-01T00:00:00Z"};
 const staffUser={id:7,email:"tech@campus.test",full_name:"Campus Technician",department:"Electrical Maintenance",role:"staff",is_active:true};
@@ -38,6 +38,31 @@ describe("individual staff task centre",()=>{
     await user.click(screen.getByRole("button",{name:"Start work"}));
     // The 4th argument is the optional resolution note; starting work sends none.
     expect(onUpdate).toHaveBeenCalledWith(42,"In Progress","test-session-token",undefined);
+  });
+
+  it("signs out with a clear message when the session has expired",async()=>{
+    const user=userEvent.setup();
+    api.getStaffSetupStatus.mockResolvedValue({setup_available:false});
+    api.loginStaff.mockResolvedValue(session(staffUser));
+    api.getStaffIssues.mockResolvedValue([issue]);
+    const expired=Object.assign(new Error("Staff session is invalid or expired. Please sign in again."),{status:401});
+    render(<Staff issues={[issue]} live onUpdate={vi.fn().mockRejectedValue(expired)}/>);
+    await user.type(await screen.findByLabelText("Email"),"tech@campus.test");
+    await user.type(screen.getByLabelText("Password"),"secure-staff-password");
+    await user.click(screen.getByRole("button",{name:"Sign in"}));
+    await user.click(await screen.findByRole("button",{name:"Start work"}));
+    expect(await screen.findByText("Your session has expired. Please sign in again.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(sessionStorage.getItem("innovexa-staff-session")).toBeNull();
+  });
+
+  it("keeps the staff session after a page reload in the same tab",async()=>{
+    sessionStorage.setItem("innovexa-staff-session",JSON.stringify(session(staffUser)));
+    api.getStaffSetupStatus.mockResolvedValue({setup_available:false});
+    api.getStaffIssues.mockResolvedValue([issue]);
+    render(<Staff issues={[issue]} live onUpdate={vi.fn()}/>);
+    expect(await screen.findByText("Campus Technician")).toBeInTheDocument();
+    expect(api.loginStaff).not.toHaveBeenCalled();
   });
 
   it("allows administrators to create staff and assign a department task",async()=>{

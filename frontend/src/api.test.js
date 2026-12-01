@@ -36,6 +36,12 @@ describe("API client",()=>{
     vi.stubGlobal("fetch",vi.fn().mockResolvedValue(mockResponse({detail},false,422)));
     await expect(changeStaffPassword("a","b","tok")).rejects.toThrow("String should have at least 12 characters; Field required");
   });
+  it("marks server errors with their status and network failures as network errors",async()=>{
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue(mockResponse({detail:"Session expired"},false,401)));
+    await expect(getStaffIssues("tok")).rejects.toMatchObject({status:401,message:"Session expired"});
+    vi.stubGlobal("fetch",vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(getIssues()).rejects.toMatchObject({network:true,message:expect.stringMatching(/cannot reach/i)});
+  });
   it("falls back to the raw text for non-JSON errors",async()=>{
     vi.stubGlobal("fetch",vi.fn().mockResolvedValue(mockResponse("Bad gateway",false,502)));
     await expect(getIssues()).rejects.toThrow("Bad gateway");
