@@ -9,7 +9,7 @@ import * as api from "./api.js";
 vi.mock("./api.js",()=>({
   getStaffSetupStatus:vi.fn(),loginStaff:vi.fn(),bootstrapStaffAdmin:vi.fn(),
   getStaffIssues:vi.fn(),getStaffUsers:vi.fn(),createStaffUser:vi.fn(),
-  assignIssue:vi.fn(),getIssueHistory:vi.fn(),
+  assignIssue:vi.fn(),getIssueHistory:vi.fn(),rerouteIssue:vi.fn(),
   changeStaffPassword:vi.fn(),setStaffActive:vi.fn(),resetStaffPassword:vi.fn(),
   getResponseTimes:vi.fn(()=>Promise.resolve(null)),
   reviewDuplicate:vi.fn(),
@@ -54,6 +54,26 @@ describe("individual staff task centre",()=>{
     expect(await screen.findByText("Your session has expired. Please sign in again.")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(sessionStorage.getItem("innovexa-staff-session")).toBeNull();
+  });
+
+  it("lets staff move a misrouted report to the right department",async()=>{
+    const user=userEvent.setup();
+    api.getStaffSetupStatus.mockResolvedValue({setup_available:false});
+    api.loginStaff.mockResolvedValue(session(staffUser));
+    api.getStaffIssues.mockResolvedValue([issue]);
+    api.getIssueHistory.mockResolvedValue([]);
+    api.rerouteIssue.mockResolvedValue({...issue,category:"Plumbing",department:"Plumbing Maintenance",assigned_staff_id:null});
+    render(<Staff issues={[issue]} live onUpdate={vi.fn()}/>);
+    await user.type(await screen.findByLabelText("Email"),"tech@campus.test");
+    await user.type(screen.getByLabelText("Password"),"secure-staff-password");
+    await user.click(screen.getByRole("button",{name:"Sign in"}));
+    await user.click((await screen.findAllByRole("button",{name:new RegExp(`Details for report #${issue.id}`)}))[0]);
+    await user.click(await screen.findByRole("button",{name:"Wrong team? Move this report"}));
+    await user.selectOptions(screen.getByLabelText("Correct category"),"Plumbing");
+    await user.type(screen.getByLabelText(/Reason/),"Water leak, not electrical");
+    await user.click(screen.getByRole("button",{name:"Move to Plumbing Maintenance"}));
+    expect(api.rerouteIssue).toHaveBeenCalledWith(issue.id,"Plumbing","Water leak, not electrical","test-session-token");
+    expect(await screen.findByText(`Report #${issue.id} moved to Plumbing Maintenance.`)).toBeInTheDocument();
   });
 
   it("keeps the staff session after a page reload in the same tab",async()=>{

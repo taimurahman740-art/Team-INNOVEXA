@@ -3,7 +3,7 @@ import {AlertTriangle, ChevronRight, Copy, Clock3, Image as ImageIcon, KeyRound,
 import AdminInsights from "./AdminInsights.jsx";
 import {useStaffSession} from "./staffSession.js";
 import {AiTag, CategoryTag, ConfirmDialog, EmptyState, Metric, PriorityBadge, SeverityBadge, SkeletonRows, StatusBadge} from "./components.jsx";
-import {DEPARTMENTS, buildingOf, displayStatus, dueText, overdueOf, targetMap, formatDate, formatDateTime, formatDuration, isOpen, priorityRank, responseTimes, severityOf, timeAgo} from "./ui.js";
+import {CATEGORIES, DEPARTMENT_BY_CATEGORY, DEPARTMENTS, buildingOf, categoryName, displayStatus, dueText, overdueOf, targetMap, formatDate, formatDateTime, formatDuration, isOpen, priorityRank, responseTimes, severityOf, timeAgo} from "./ui.js";
 
 const STATUS_FILTERS = [["open", "All open"], ["Submitted", "Submitted"], ["Assigned", "Assigned"], ["In Progress", "In progress"], ["resolved", "Resolved"], ["all", "All statuses"]];
 const SORTS = [["priority", "Priority, then oldest"], ["oldest", "Oldest first"], ["newest", "Newest first"]];
@@ -33,6 +33,39 @@ function PriorityConfirm({issue, s}) {
       <label className="inline-select">Priority<select value={value} onChange={e => setValue(e.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></label>
       <button className="btn btn-secondary btn-sm" onClick={() => s.confirmPriorityOf(issue.id, value)}>{label}</button>
     </div>
+  </div>;
+}
+
+/** Staff fix a misrouted report: pick the right category; the department follows. */
+function RerouteControl({issue, s}) {
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState(issue.category === "Other" ? "Facility" : "Other");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const changes = issue.ai_analysis?.routing_changes || [];
+  const options = CATEGORIES.filter(c => c !== issue.category);
+  async function move() {
+    setBusy(true);
+    const ok = await s.rerouteOf(issue.id, category, reason.trim());
+    setBusy(false);
+    if (ok) { setOpen(false); setReason(""); }
+  }
+  return <div className="reroute">
+    {changes.length > 0 && <ul className="reroute-log">{changes.map((c, k) => (
+      <li key={k}>Moved from {c.from_department} to {c.to_department} by {c.by}, {formatDateTime(c.at)}{c.reason ? `: ${c.reason}` : ""}</li>))}</ul>}
+    {!open
+      ? <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>Wrong team? Move this report</button>
+      : <div className="reroute-form">
+          <div className="inline-form">
+            <label className="inline-select">Correct category<select value={category} onChange={e => setCategory(e.target.value)}>{options.map(c => <option key={c} value={c}>{categoryName(c)}</option>)}</select></label>
+          </div>
+          <label className="field-label">Reason (optional)<input value={reason} maxLength={200} onChange={e => setReason(e.target.value)} placeholder="e.g. Water leak, not electrical"/></label>
+          <p className="muted">It will go to <strong>{DEPARTMENT_BY_CATEGORY[category]}</strong>{s.user?.role !== "admin" && DEPARTMENT_BY_CATEGORY[category] !== s.user?.department ? " and leave your list" : ""}. The current assignment is cleared.</p>
+          <div className="inline-form">
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={move}>{busy ? "Moving…" : `Move to ${DEPARTMENT_BY_CATEGORY[category]}`}</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </div>}
   </div>;
 }
 
@@ -103,6 +136,7 @@ function TaskDrawer({issue, s, onClose, onResolve}) {
           <div><dt>Submitted</dt><dd>{formatDateTime(issue.created_at)}</dd></div>
           <div><dt>Assigned</dt><dd>{issue.assigned_staff_id ? (issue.assigned_staff_id === user.id ? "You" : s.staffUsers.find(m => m.id === issue.assigned_staff_id)?.full_name || `Staff #${issue.assigned_staff_id}`) : "Unassigned"}</dd></div>
         </dl>
+        {isOpen(issue) || issue.ai_analysis?.routing_changes ? <RerouteControl key={`${issue.id}-${issue.category}`} issue={issue} s={s}/> : null}
         <h3 className="section-title">Description</h3>
         <p className="prose">{issue.description}</p>
         {issue.resolution_note && <><h3 className="section-title">Resolution note</h3><p className="prose">{issue.resolution_note}</p></>}

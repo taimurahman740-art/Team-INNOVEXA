@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {
-  acknowledgeEscalation, assignIssue, confirmPriority, getPriorityModel, retrainPriorityModel, bootstrapStaffAdmin, changeStaffPassword, createStaffUser, getEscalations, getIssueHistory, getResponseTargets, getResponseTimes, runEscalationCheck, updateResponseTargets,
+  acknowledgeEscalation, assignIssue, confirmPriority, rerouteIssue, getPriorityModel, retrainPriorityModel, bootstrapStaffAdmin, changeStaffPassword, createStaffUser, getEscalations, getIssueHistory, getResponseTargets, getResponseTimes, runEscalationCheck, updateResponseTargets,
   getStaffIssues, getStaffSetupStatus, reviewDuplicate, getStaffUsers, loginStaff, resetStaffPassword, setStaffActive,
 } from "./api.js";
 
@@ -49,6 +49,18 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
       setStaffIssues(old => old.map(x => (x.id === id ? item : x)));
       setSuccess(`Report #${id} priority confirmed as ${priority}.`); setError("");
     } catch (err) { failed(err, "Could not save the priority."); }
+  }
+  /** Move a misrouted report to the right category and department. */
+  async function rerouteOf(id, category, reason) {
+    try {
+      const item = await rerouteIssue(id, category, reason, token);
+      // Staff only see their own department, so a report moved elsewhere leaves their list.
+      setStaffIssues(old => (user?.role === "admin" || item.department === user?.department)
+        ? old.map(x => (x.id === id ? item : x))
+        : old.filter(x => x.id !== id));
+      setSuccess(`Report #${id} moved to ${item.department}.`); setError("");
+      return true;
+    } catch (err) { failed(err, "Could not move the report."); return false; }
   }
   async function retrainModel() {
     try {
@@ -203,7 +215,7 @@ export function useStaffSession({issues = [], onUpdate, enabled = true} = {}) {
   }, [token]);
 
   return {
-    setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, retrainModel,
+    setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, rerouteOf, retrainModel,
     error, setError, success, setSuccess, busy,
     signIn, signOut, refresh, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, resetPassword, updateOwnPassword,
   };
