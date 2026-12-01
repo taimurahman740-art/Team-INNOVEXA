@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from "react";
-import {AlertTriangle, Building2, Camera, CheckCircle2, Copy, ImagePlus, Search, ShieldCheck, Sparkles, X} from "lucide-react";
+import {AlertTriangle, Building2, Camera, CheckCircle2, Copy, ImagePlus, Search, ShieldCheck, Sparkles, Upload, X} from "lucide-react";
 import {classifyImage, postIssue} from "./api.js";
 import {describeAnalysis, reportPayload} from "./reportForm.js";
 import {prepareImage} from "./imageResize.js";
+import CameraCapture, {prefersNativeCamera} from "./CameraCapture.jsx";
 import {CATEGORIES, DEPARTMENT_BY_CATEGORY, categoryName} from "./ui.js";
 import {AiTag, CategoryTag, PriorityBadge, SeverityBadge, StatusBadge, StrengthIndicator} from "./components.jsx";
 
@@ -80,6 +81,11 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
   const [saved, setSaved] = useState(null);
   const firstField = useRef(null);
   const photoRequest = useRef(0); // only the latest photo's analysis may fill the form
+  const cameraInput = useRef(null), fileInput = useRef(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const cameraOpenRef = useRef(false);
+  cameraOpenRef.current = cameraOpen;
+  const takePhoto = () => (prefersNativeCamera() ? cameraInput.current?.click() : setCameraOpen(true));
   const autoFilled = useRef({title: "", description: ""});
   const dirty = !saved && Object.entries(form).some(([k, v]) => k !== "image_analysis" && v);
   // A stray click outside the form or the Escape key must not throw away a half-written report.
@@ -91,7 +97,7 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
 
   useEffect(() => {
     firstField.current?.focus();
-    const onKey = e => { if (e.key === "Escape") closeRef.current(); };
+    const onKey = e => { if (e.key !== "Escape") return; if (cameraOpenRef.current) setCameraOpen(false); else closeRef.current(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -172,16 +178,21 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
           <div className="dialog-body">
             <section className="report-photo" aria-label="Photo">
               {!form.image_data
-                ? <label className={`dropzone ${dragging ? "dragging" : ""}`}
+                ? <div className={`dropzone ${dragging ? "dragging" : ""}`}
                     onDragOver={e => { e.preventDefault(); setDragging(true); }}
                     onDragLeave={() => setDragging(false)}
                     onDrop={e => { e.preventDefault(); setDragging(false); handleFile(e.dataTransfer.files?.[0]); }}>
                     <span className="dropzone-icon"><ImagePlus size={24} aria-hidden="true"/></span>
-                    <strong>Attach a photo</strong>
+                    <strong>Add a photo</strong>
                     <span>A clear photo can be enough on its own. INNOVEXA suggests the issue, hazard, priority and department for you to review.</span>
-                    <span className="dropzone-hint"><Camera size={14} aria-hidden="true"/>Any photo size. Large photos are shrunk automatically</span>
-                    <input className="visually-hidden" type="file" accept="image/*" onChange={e => { handleFile(e.target.files?.[0]); e.target.value = ""; }}/>
-                  </label>
+                    <div className="dropzone-actions">
+                      <button type="button" className="btn btn-primary" onClick={takePhoto}><Camera size={18} aria-hidden="true"/>Take photo</button>
+                      <button type="button" className="btn btn-secondary" onClick={() => fileInput.current?.click()}><Upload size={18} aria-hidden="true"/>Choose file</button>
+                    </div>
+                    <span className="dropzone-hint">Or drag a photo here. Any size; large photos are shrunk automatically.</span>
+                    <input ref={cameraInput} className="visually-hidden" type="file" accept="image/*" capture="environment" tabIndex={-1} aria-label="Take photo with camera" onChange={e => { handleFile(e.target.files?.[0]); e.target.value = ""; }}/>
+                    <input ref={fileInput} className="visually-hidden" type="file" accept="image/*" tabIndex={-1} aria-label="Choose photo file" onChange={e => { handleFile(e.target.files?.[0]); e.target.value = ""; }}/>
+                  </div>
                 : <AnalysisPanel form={form} state={analysis}
                     onUseCategory={c => setForm(old => ({...old, category: c}))}
                     onRemove={removePhoto}/>}
@@ -225,6 +236,7 @@ export default function ReportDialog({onClose, onSaved, onTrack}) {
             </div>
           </footer>
         </form>
+        {cameraOpen && <CameraCapture onClose={() => setCameraOpen(false)} onCapture={file => { setCameraOpen(false); handleFile(file); }}/>}
         </>}
       </section>
     </div>
