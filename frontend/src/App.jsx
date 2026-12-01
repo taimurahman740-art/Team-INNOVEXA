@@ -7,6 +7,7 @@ import SystemOverview from "./SystemOverview.jsx";
 import ReportDialog from "./ReportDialog.jsx";
 import {MyReports, Notifications} from "./MyReports.jsx";
 import {useStaffSession} from "./staffSession.js";
+import {LANG_KEY, initialLang, startTranslator} from "./i18n.js";
 import {CategoryTag, EmptyState, Metric, PriorityBadge, SkeletonRows, StatusBadge, Toast} from "./components.jsx";
 import {formatDate, isOpen, timeAgo} from "./ui.js";
 import {loadMyReports, markAllSeen, mergeTracking, rememberReport, saveMyReports, unreadUpdates} from "./myReports.js";
@@ -102,6 +103,9 @@ export default function App() {
  const [mine,setMine]=useState(loadMyReports),[mineLoading,setMineLoading]=useState(false);
  const closeToast=useCallback(()=>setToast(""),[]);
  const bellRef=useRef(null);
+ // Korean / English. The translator rewrites interface text in the page; the choice is remembered on this device.
+ const [lang,setLang]=useState(initialLang);
+ useEffect(()=>{try{localStorage.setItem(LANG_KEY,lang);}catch{/* storage unavailable */} return startTranslator(lang);},[lang]);
 
  async function update(id,status,token,note){const item=await patchStatus(id,status,token,note);setIssues(old=>old.map(i=>i.id===id?item:i));setToast(`Report #${id} updated to ${status}.`);return item;}
  const publicRefresh=useRef(null); // set below; lets staff actions reload the public list
@@ -204,6 +208,7 @@ export default function App() {
    <header className="page-head">
     <div className="page-title"><h1>{title}</h1><p>{sub}</p></div>
     <div className="page-actions">
+     <button type="button" className="lang-toggle" translate="no" lang={lang==="ko"?"en":"ko"} onClick={()=>setLang(l=>(l==="ko"?"en":"ko"))} aria-label={lang==="ko"?"Switch to English":"한국어로 보기"}>{lang==="ko"?"English":"한국어"}</button>
      <span className={`conn-pill ${loading?"checking":live?"connected":""}`}><i aria-hidden="true"/>{loading?"Connecting…":live?"Backend connected":"Demo mode"}</span>
      <div className="popover-anchor" ref={bellRef}>
       <button className="icon-btn bell" aria-label={`Notifications${bellCount?`, ${bellCount} new`:""}`} aria-expanded={bellOpen} onClick={()=>setBellOpen(o=>!o)}><Bell size={19}/>{bellCount>0&&<span className="bell-count">{bellCount}</span>}</button>
