@@ -48,6 +48,19 @@ export const PLACES = {
   26: ["Yongma Square", "용마광장", 589, 188, 20],
   32: ["Track and Field", "대운동장", 489, 206, 0],
   39: ["Shuttle Bus Stop", "순환버스정류장", 505, 277, 0],
+  41: ["Student Store (Convenience Store)", "학생휴게점(편의점)", 392, 168, 0],
+  45: ["Sports Facility Management Building", "체육시설관리동", 568, 326, 0],
+};
+
+// Where each number sits on the official illustrated campus map (public/campus-map.jpg, 1282 x 810 px).
+// Read off the map's own number markers, so pins land exactly on them.
+export const PHOTO_SIZE = [1282, 810];
+export const PHOTO_POS = {
+  1: [305, 253], 2: [413, 282], 3: [178, 417], 4: [434, 357], 5: [41, 515], 6: [76, 549], 7: [178, 579],
+  8: [551, 253], 9: [527, 232], 10: [609, 202], 11: [802, 152], 12: [862, 210], 13: [924, 272], 14: [983, 316],
+  15: [714, 207], 16: [714, 276], 17: [776, 324], 19: [807, 307], 20: [742, 327], 21: [933, 531], 22: [552, 329],
+  24: [301, 471], 26: [767, 269], 32: [626, 299], 36: [668, 433], 39: [636, 399], 41: [493, 266], 42: [482, 304],
+  43: [808, 66], 45: [725, 445],
 };
 
 export const LANDMARKS = [

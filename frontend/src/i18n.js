@@ -275,7 +275,8 @@ export const KO = {
   "scikit-learn, Google Gemini API and Hugging Face Inference Providers (vision-language models), Pillow": "scikit-learn, Google Gemini API, Hugging Face Inference Providers (비전-언어 모델), Pillow",
   "GitHub Actions on every push: 122 backend tests, 19 frontend tests, model evaluations, production build": "푸시마다 GitHub Actions 실행: 백엔드 테스트 122개, 프론트엔드 테스트 19개, 모델 평가, 배포용 빌드",
   // Campus map, Me too, tracking, notifications, tab bar
-  "Campus map": "캠퍼스 지도", "Open reports in each Tongmyong University building.": "동명대학교 건물별 미해결 신고입니다.",
+  "Campus map": "캠퍼스 지도", "Map style": "지도 형식", "Campus map © Tongmyong University": "캠퍼스 지도 © 동명대학교",
+  "Official illustrated campus map of Tongmyong University with numbered buildings": "건물 번호가 표시된 동명대학교 공식 캠퍼스 지도", "Open reports in each Tongmyong University building.": "동명대학교 건물별 미해결 신고입니다.",
   "Being repaired": "수리 중", "Buildings with open reports": "미해결 신고가 있는 건물", "No open reports on the map": "지도에 미해결 신고가 없습니다",
   Buildings: "건물", "Tap a building to see its reports.": "건물을 누르면 신고 현황을 볼 수 있습니다.", "No open reports here.": "이곳에는 미해결 신고가 없습니다.",
   "Report a problem here": "여기서 문제 신고", "Close building details": "건물 정보 닫기", "Map legend": "지도 범례",
@@ -352,6 +353,7 @@ const PATTERNS = [
   [/^You also see this problem\. (\d+) in total\.$/, m => `나도 이 문제를 봤어요. 모두 ${m[1]}명.`],
   [/^I see this problem too\. (\d+) so far\.$/, m => `나도 이 문제를 봤어요. 지금까지 ${m[1]}명.`],
   [/^(Open|Being repaired|High priority)$/, m => KO[m[1]] ?? null],
+  [/^(.+): (\d+) open$/, m => `${m[1]}: 미해결 ${m[2]}건`],
   [/^Use (.+) as category$/, m => `'${word(m[1])}'(으)로 분류 지정`],
   [/^Move to (.+)$/, m => `${word(m[1])}(으)로 이동`],
   [/^(Up|Down) (\d+)$/, m => `${m[2]} ${m[1] === "Up" ? "증가" : "감소"}`],

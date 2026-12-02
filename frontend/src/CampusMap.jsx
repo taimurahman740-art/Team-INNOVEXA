@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import {MapPin, Plus, X} from "lucide-react";
 import {getCampusMap} from "./api.js";
-import {BUILDINGS, LANDMARKS, PLACES, ROADS, buildingName} from "./campusMap.js";
+import {BUILDINGS, LANDMARKS, PHOTO_POS, PHOTO_SIZE, PLACES, ROADS, buildingName} from "./campusMap.js";
 import {K, SCENE, roofHeight} from "./campus3d.js";
 import {categoryName} from "./ui.js";
 
@@ -10,6 +10,27 @@ const ALL = {...BUILDINGS, ...PLACES};
 // ---- A little 3D: see campus3d.js for the building models.
 const TOP = 90;   // room above the map for the tallest building and its pin
 const HILL = "M0 0H1000V118C930 128 880 70 800 70C720 70 690 22 600 20C520 18 470 46 400 64C300 92 210 150 150 230C110 290 60 360 0 380Z";
+
+/** The official Tongmyong University campus map, unchanged, with report pins on its numbered buildings. */
+function PhotoMap({counts, selected, pick, lang}) {
+  const [W, H] = PHOTO_SIZE;
+  const at = ([x, y]) => ({left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`});
+  return (
+    <div className="photo-map">
+      <img src="/campus-map.jpg" alt="Official illustrated campus map of Tongmyong University with numbered buildings" width={W} height={H} draggable="false"/>
+      {Object.entries(PHOTO_POS).map(([id, pos]) => {
+        const n = Number(id), b = counts[n];
+        return (
+          <button key={id} type="button" className={`photo-spot ${pos[1] < 120 ? "below" : ""} ${b ? `has ${tone(b)}` : ""} ${selected === n ? "selected" : ""}`} style={at(pos)}
+            onClick={() => pick(n)} aria-label={b ? `${buildingName(n, lang)}: ${b.open} open` : buildingName(n, lang)}>
+            {b && <span className="photo-pin"><b>{b.open}</b></span>}
+          </button>
+        );
+      })}
+      <p className="photo-credit">Campus map © Tongmyong University</p>
+    </div>
+  );
+}
 
 function tone(b) {
   if (!b) return "calm";
@@ -37,6 +58,8 @@ export default function CampusMap({live, lang, compact = false, standalone = fal
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState(null);
+  // The official illustrated campus map by default; the 3D model is the second view.
+  const [view, setView] = useState("photo");
 
   useEffect(() => {
     if (!live) return;
@@ -55,14 +78,21 @@ export default function CampusMap({live, lang, compact = false, standalone = fal
     <section className={`panel campus-map ${compact ? "campus-map-compact" : ""}`} aria-labelledby="campus-map-title">
       <div className="panel-head">
         <div className={standalone ? "visually-hidden" : ""}><h2 id="campus-map-title">Campus map</h2><p>Open reports in each Tongmyong University building.</p></div>
+        <div className="map-tools">
+        <div className="segmented map-switch" role="group" aria-label="Map style">
+          <button type="button" className={view === "photo" ? "active" : ""} aria-pressed={view === "photo"} onClick={() => setView("photo")}>Campus map</button>
+          <button type="button" className={view === "3d" ? "active" : ""} aria-pressed={view === "3d"} onClick={() => setView("3d")}>3D</button>
+        </div>
         <ul className="map-legend" aria-label="Map legend">
           <li><i className="pin-dot open"/>Open</li>
           <li><i className="pin-dot working"/>Being repaired</li>
           <li><i className="pin-dot hot"/>High priority</li>
         </ul>
+        </div>
       </div>
       <div className="map-body">
         <div className="map-canvas" ref={canvas}>
+          {view === "photo" ? <PhotoMap counts={counts} selected={selected} pick={pick} lang={lang}/> :
           <svg viewBox={`20 ${-TOP} 960 ${650 * K + TOP + 6}`} role="img" aria-label="Map of Tongmyong University. Buildings with open reports have a pin with the number of reports." preserveAspectRatio="xMidYMid meet">
             <defs>
               <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--map-hill-1)"/><stop offset="1" stopColor="var(--map-hill-2)"/></linearGradient>
@@ -134,7 +164,7 @@ export default function CampusMap({live, lang, compact = false, standalone = fal
                 </g>
               );
             })}
-          </svg>
+          </svg>}
           {!live && <p className="map-note">Counts appear when the campus server answers.</p>}
           {live && error && <p className="map-note">The map counts could not be loaded. Try Refresh.</p>}
         </div>
