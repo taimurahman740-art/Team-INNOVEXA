@@ -222,7 +222,10 @@ export default function App() {
     <div className="page-title"><h1>{title}</h1><p>{sub}</p></div>
     <div className="page-actions">
      <button type="button" className="lang-toggle" translate="no" lang={lang==="ko"?"en":"ko"} onClick={()=>setLang(l=>(l==="ko"?"en":"ko"))} aria-label={lang==="ko"?"Switch to English":"한국어로 보기"}>{lang==="ko"?"English":"한국어"}</button>
-     <span className={`conn-pill ${loading?"checking":live?"connected":""}`}><i aria-hidden="true"/>{loading?"Connecting…":live?"Backend connected":"Demo mode"}</span>
+     {/* Connected: just a green light (name on hover and for screen readers). Otherwise the words say what is wrong. */}
+     {live&&!loading
+      ?<span className="conn-light" role="status" title="Backend connected" aria-label="Backend connected"><i aria-hidden="true"/></span>
+      :<span className={`conn-pill ${loading?"checking":""}`}><i aria-hidden="true"/>{loading?"Connecting…":"Demo mode"}</span>}
      <div className="popover-anchor" ref={bellRef}>
       <button className="icon-btn bell" aria-label={`Notifications${bellCount?`, ${bellCount} new`:""}`} aria-expanded={bellOpen} onClick={()=>setBellOpen(o=>!o)}><Bell size={19}/>{bellCount>0&&<span className="bell-count">{bellCount}</span>}</button>
       {bellOpen&&<div className="popover" role="dialog" aria-label="Notifications">
@@ -250,7 +253,7 @@ export default function App() {
    </header>
 
    {connectionMessage&&<div className={`banner ${isOnline?"banner-ok":"banner-error"}`} role={isOnline?"status":"alert"}>{!isOnline&&<WifiOff size={16} aria-hidden="true"/>}{connectionMessage}</div>}
-   {!loading&&<div className={`banner ${live?"banner-ok banner-quiet":"banner-warn"}`} role="status">{!live&&<AlertTriangle size={16} aria-hidden="true"/>}{notice}</div>}
+   {!loading&&!live&&<div className="banner banner-warn" role="status">{!live&&<AlertTriangle size={16} aria-hidden="true"/>}{notice}</div>}
 
    <div className="view-anim" key={view}>
    {staffView?<Staff issues={issues} live={live} onUpdate={update} session={session} section={section} onSectionChange={k=>go(SECTION_VIEW[k]||"staff-dashboard")}/>
