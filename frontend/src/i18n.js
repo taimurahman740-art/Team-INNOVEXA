@@ -12,7 +12,7 @@
 export const LANG_KEY = "innovexa-lang";
 
 // The languages offered, each named in its own language.
-export const LANGUAGES = [["en", "English"], ["ko", "한국어"], ["zh", "中文"], ["ne", "नेपाली"], ["bn", "বাংলা"]];
+export const LANGUAGES = [["en", "English"], ["ko", "한국어"], ["zh", "中文"], ["ne", "नेपाली"], ["bn", "বাংলা"], ["vi", "Tiếng Việt"]];
 const CODES = LANGUAGES.map(([c]) => c);
 
 export function initialLang() {
@@ -533,7 +533,7 @@ export function makeTranslator(L) {
   return translate;
 }
 
-const LOADERS = {zh: () => import("./locales/zh.js"), ne: () => import("./locales/ne.js"), bn: () => import("./locales/bn.js")};
+const LOADERS = {zh: () => import("./locales/zh.js"), ne: () => import("./locales/ne.js"), bn: () => import("./locales/bn.js"), vi: () => import("./locales/vi.js")};
 const translators = {ko: tr};
 async function translatorFor(lang) {
   if (!translators[lang] && LOADERS[lang]) translators[lang] = makeTranslator((await LOADERS[lang]()).default);
