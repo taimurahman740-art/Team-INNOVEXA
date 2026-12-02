@@ -1140,3 +1140,4 @@ body,button,input,select,textarea{font-family:inherit}
 html[lang="ne"] body{font-family:"Pretendard Variable",Pretendard,"Noto Sans Devanagari","Nirmala UI","Mangal",sans-serif}
 html[lang="bn"] body{font-family:"Pretendard Variable",Pretendard,"Noto Sans Bengali","Nirmala UI","Vrinda",sans-serif}
 html[lang="zh"] body{font-family:"Pretendard Variable",Pretendard,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}

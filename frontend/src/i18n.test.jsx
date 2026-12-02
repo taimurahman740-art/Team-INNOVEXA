@@ -4,6 +4,7 @@ import {LANGUAGES, makeTranslator, startTranslator, tr} from "./i18n.js";
 import zh from "./locales/zh.js";
 import ne from "./locales/ne.js";
 import bn from "./locales/bn.js";
+import vi from "./locales/vi.js";
 
 afterEach(() => { document.body.innerHTML = ""; document.documentElement.lang = "en"; });
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -44,9 +45,9 @@ describe("Korean translation", () => {
   });
 });
 
-describe("Chinese, Nepali and Bangla", () => {
-  it("offers five languages", () => {
-    expect(LANGUAGES.map(([c]) => c)).toEqual(["en", "ko", "zh", "ne", "bn"]);
+describe("Chinese, Nepali, Bangla and Vietnamese", () => {
+  it("offers six languages", () => {
+    expect(LANGUAGES.map(([c]) => c)).toEqual(["en", "ko", "zh", "ne", "bn", "vi"]);
   });
 
   it("translates fixed text, durations, dates and sentences", () => {
@@ -55,6 +56,7 @@ describe("Chinese, Nepali and Bangla", () => {
     expect(n("3 h ago")).toBe("3 घण्टा अघि");
     expect(b("Nov 29, 2026")).toBe("29 নভেম্বর 2026");
     expect(b("Report #2 updated to Resolved.")).toBe("রিপোর্ট #2-এর অবস্থা 'সমাধান হয়েছে' হয়েছে।");
+    expect(makeTranslator(vi)("Open 3 days")).toBe("Chưa xong 3 ngày");
   });
 
   it("leaves unknown text in English", () => {
@@ -65,9 +67,11 @@ describe("Chinese, Nepali and Bangla", () => {
     const keys = Object.keys(zh.dict).sort();
     expect(Object.keys(ne.dict).sort()).toEqual(keys);
     expect(Object.keys(bn.dict).sort()).toEqual(keys);
+    expect(Object.keys(vi.dict).sort()).toEqual(keys);
     // Chinese alone sets its own list separator ("、") and joiner.
     const templates = Object.keys(zh.t).filter(k => k !== "sep" && k !== "join").sort();
     expect(Object.keys(ne.t).sort()).toEqual(templates);
     expect(Object.keys(bn.t).sort()).toEqual(templates);
+    expect(Object.keys(vi.t).sort()).toEqual(templates);
   });
 });

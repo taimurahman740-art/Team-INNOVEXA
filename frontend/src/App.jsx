@@ -222,9 +222,9 @@ export default function App() {
     <div className="page-title"><h1>{title}</h1><p>{sub}</p></div>
     <div className="page-actions">
      {/* Language menu: each language named in its own script, so anyone can find theirs. */}
-     <label className="lang-select" translate="no" title="Language / 언어 / 语言 / भाषा / ভাষা">
+     <label className="lang-select" translate="no" title="Language / 언어 / 语言 / भाषा / ভাষা / Ngôn ngữ">
       <Languages size={15} aria-hidden="true"/>
-      <select value={lang} onChange={e=>setLang(e.target.value)} aria-label="Language / 언어 / 语言 / भाषा / ভাষা">
+      <select value={lang} onChange={e=>setLang(e.target.value)} aria-label="Language / 언어 / 语言 / भाषा / ভাষা / Ngôn ngữ">
        {LANGUAGES.map(([code,name])=><option key={code} value={code} lang={code}>{name}</option>)}
       </select>
      </label>
