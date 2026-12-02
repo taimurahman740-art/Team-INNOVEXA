@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Activity, AlertTriangle, BellRing, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
+import {Activity, AlertTriangle, BellRing, Languages, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
 import {API_BASE, getIssueTracking, getIssues, patchStatus, patchStatusWithPhoto} from "./api.js";
 import CampusMap from "./CampusMap.jsx";
 import MeTooButton from "./MeToo.jsx";
@@ -10,7 +10,7 @@ import SystemOverview from "./SystemOverview.jsx";
 import ReportDialog from "./ReportDialog.jsx";
 import {MyReports, Notifications} from "./MyReports.jsx";
 import {useStaffSession} from "./staffSession.js";
-import {LANG_KEY, initialLang, startTranslator} from "./i18n.js";
+import {LANGUAGES, LANG_KEY, initialLang, startTranslator} from "./i18n.js";
 import {CategoryTag, EmptyState, Metric, PriorityBadge, SkeletonRows, StatusBadge, Toast} from "./components.jsx";
 import {formatDate, isOpen, timeAgo} from "./ui.js";
 import {loadMyReports, markAllSeen, mergeTracking, rememberReport, saveMyReports, unreadUpdates} from "./myReports.js";
@@ -221,7 +221,13 @@ export default function App() {
    <header className="page-head">
     <div className="page-title"><h1>{title}</h1><p>{sub}</p></div>
     <div className="page-actions">
-     <button type="button" className="lang-toggle" translate="no" lang={lang==="ko"?"en":"ko"} onClick={()=>setLang(l=>(l==="ko"?"en":"ko"))} aria-label={lang==="ko"?"Switch to English":"한국어로 보기"}>{lang==="ko"?"English":"한국어"}</button>
+     {/* Language menu: each language named in its own script, so anyone can find theirs. */}
+     <label className="lang-select" translate="no" title="Language / 언어 / 语言 / भाषा / ভাষা">
+      <Languages size={15} aria-hidden="true"/>
+      <select value={lang} onChange={e=>setLang(e.target.value)} aria-label="Language / 언어 / 语言 / भाषा / ভাষা">
+       {LANGUAGES.map(([code,name])=><option key={code} value={code} lang={code}>{name}</option>)}
+      </select>
+     </label>
      {/* Connected: just a green light (name on hover and for screen readers). Otherwise the words say what is wrong. */}
      {live&&!loading
       ?<span className="conn-light" role="status" title="Backend connected" aria-label="Backend connected"><i aria-hidden="true"/></span>
