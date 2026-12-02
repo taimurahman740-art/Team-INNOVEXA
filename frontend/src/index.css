@@ -1079,3 +1079,7 @@ body,button,input,select,textarea{font-family:inherit}
   .tabbar{z-index:45}
   body:has(.dialog-backdrop,.drawer-backdrop,.camera-overlay,.nav.open) .tabbar{display:none}
 }
+
+/* Connected: a single green light */
+.conn-light{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:999px;border:1px solid var(--border);background:var(--glass-white)}
+.conn-light i{width:10px;height:10px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(34,197,94,.18),0 0 10px rgba(34,197,94,.55)}
