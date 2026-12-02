@@ -1015,46 +1015,70 @@ body,button,input,select,textarea{font-family:inherit}
 @media (max-width:640px){.item-list li{flex-wrap:wrap}.item-list li .me-too{order:3;margin-left:0}}
 
 /* ============================================================
-   Campus map in 3D: extruded buildings, roofs, trees, shadows
+   Campus map in 3D: buildings modelled from photos of the campus
    ============================================================ */
 :root{
-  --wall-white-lit:#FFFFFF; --wall-white-mid:#EDF0F5; --wall-white-dark:#D3D9E3;
-  --wall-cream-lit:#FFFBF2; --wall-cream-mid:#F1EADB; --wall-cream-dark:#DCD2BF;
-  --wall-glass-lit:#B9D7F2; --wall-glass-mid:#93BEE6; --wall-glass-dark:#6F9FCD;
-  --wall-red-lit:#E0605A; --wall-red-mid:#C9433E; --wall-red-dark:#A8302C;
-  --wall-orange-lit:#F6B35A; --wall-orange-mid:#E39A3B; --wall-orange-dark:#C67F25;
-  --roof-flat:#F4F6F9; --roof-inset:#E2E7EF; --roof-green:#3F8F6B; --roof-ridge:#2F7556;
-  --floor-line:rgba(30,41,59,.12); --map-shadow:rgba(30,41,59,.16);
-  --tree-hi:#8FCB7E; --tree-lo:#3E8A52; --trunk:#8A6A4A;
+  /* walls: lit (facing the light), mid (facing the viewer), dark (in shade) */
+  --w-white:#FBFCFD; --w-white-m:#EEF1F5; --w-white-d:#D5DCE5;
+  --w-cream:#FFFBF2; --w-cream-m:#F2EBDD; --w-cream-d:#DDD3C1;
+  --w-glass:#9ED8D0; --w-glass-m:#6FC1B8; --w-glass-d:#4D9F98;
+  --w-red:#E3594E; --w-red-m:#CC3F35; --w-red-d:#A82F27;
+  --w-yellow:#F7CF4A; --w-yellow-m:#EDBB2C; --w-yellow-d:#CF9C16;
+  --w-brick:#E3BE96; --w-brick-m:#D3A97E; --w-brick-d:#B98C62;
+  --w-grey:#E6E9EE; --w-grey-m:#D7DCE3; --w-grey-d:#BCC4CF;
+  --w-concrete:#D9DCE0; --w-concrete-m:#C6CACF; --w-concrete-d:#A9AEB5;
+  --win:#5FAFA6; --win-d:#3F8C85; --strip:#2F4C8C; --mullion:rgba(255,255,255,.6);
+  --roof-flat:#F2F4F7; --roof-inset:#E1E6ED;
+  --rg-top:#4E9C76; --rg-lit:#5AAE85; --rg-mid:#3F8A66; --rg-dark:#2F6E50;
+  --rb-top:#3C6FA8; --rb-lit:#4B80BA; --rb-mid:#325F92; --rb-dark:#264B76;
+  --slab:#FFFFFF; --slab-edge:#D9DEE6; --eave-edge:#6B6F76;
+  --map-shadow:rgba(30,41,59,.16);
+  --tree-hi:#8FCB7E; --tree-lo:#3E8A52; --trunk:#8A6A4A; --blossom-hi:#FFE3EE; --blossom-lo:#F3A9C3;
 }
 .map-canvas{background:linear-gradient(var(--map-hill-1),var(--map-ground))}
-.map-building .wall{stroke:rgba(15,23,42,.10);stroke-width:.6;stroke-linejoin:round}
-.mat-white .wall.lit{fill:var(--wall-white-lit)} .mat-white .wall.mid{fill:var(--wall-white-mid)} .mat-white .wall.dark{fill:var(--wall-white-dark)}
-.mat-cream .wall.lit{fill:var(--wall-cream-lit)} .mat-cream .wall.mid{fill:var(--wall-cream-mid)} .mat-cream .wall.dark{fill:var(--wall-cream-dark)}
-.mat-glass .wall.lit{fill:var(--wall-glass-lit)} .mat-glass .wall.mid{fill:var(--wall-glass-mid)} .mat-glass .wall.dark{fill:var(--wall-glass-dark)}
-.mat-red .wall.lit{fill:var(--wall-red-lit)} .mat-red .wall.mid{fill:var(--wall-red-mid)} .mat-red .wall.dark{fill:var(--wall-red-dark)}
-.mat-orange .wall.lit{fill:var(--wall-orange-lit)} .mat-orange .wall.mid{fill:var(--wall-orange-mid)} .mat-orange .wall.dark{fill:var(--wall-orange-dark)}
-.map-building .floor-line{stroke:var(--floor-line);stroke-width:1}
-.mat-glass .floor-line{stroke:rgba(255,255,255,.55)}
-.map-building .top{stroke:rgba(15,23,42,.14);stroke-width:.8;stroke-linejoin:round}
-.map-building .top.roof-flat{fill:var(--roof-flat)}
-.map-building .top.roof-green{fill:var(--roof-green)}
+.map-building .wall{stroke:rgba(15,23,42,.10);stroke-width:.5;stroke-linejoin:round}
+.wall.m-white.lit{fill:var(--w-white)} .wall.m-white.mid{fill:var(--w-white-m)} .wall.m-white.dark{fill:var(--w-white-d)}
+.wall.m-cream.lit{fill:var(--w-cream)} .wall.m-cream.mid{fill:var(--w-cream-m)} .wall.m-cream.dark{fill:var(--w-cream-d)}
+.wall.m-glass.lit{fill:var(--w-glass)} .wall.m-glass.mid{fill:var(--w-glass-m)} .wall.m-glass.dark{fill:var(--w-glass-d)}
+.wall.m-red.lit{fill:var(--w-red)} .wall.m-red.mid{fill:var(--w-red-m)} .wall.m-red.dark{fill:var(--w-red-d)}
+.wall.m-yellow.lit{fill:var(--w-yellow)} .wall.m-yellow.mid{fill:var(--w-yellow-m)} .wall.m-yellow.dark{fill:var(--w-yellow-d)}
+.wall.m-brick.lit{fill:var(--w-brick)} .wall.m-brick.mid{fill:var(--w-brick-m)} .wall.m-brick.dark{fill:var(--w-brick-d)}
+.wall.m-grey.lit{fill:var(--w-grey)} .wall.m-grey.mid{fill:var(--w-grey-m)} .wall.m-grey.dark{fill:var(--w-grey-d)}
+.wall.m-concrete.lit{fill:var(--w-concrete)} .wall.m-concrete.mid{fill:var(--w-concrete-m)} .wall.m-concrete.dark{fill:var(--w-concrete-d)}
+.map-building .win{fill:var(--win)}
+.map-building .win.dark{fill:var(--win-d)}
+.map-building .win.strip{fill:var(--strip)}
+.map-building .mullion{fill:none;stroke:var(--mullion);stroke-width:.7}
+.map-building .top{fill:var(--roof-flat);stroke:rgba(15,23,42,.14);stroke-width:.6;stroke-linejoin:round}
+.map-building .top.m-glass{fill:#BFE6E0}
+.map-building .top.m-red{fill:#D9665C}
+.map-building .top.m-yellow{fill:#F4D46A}
+.map-building .top.m-brick{fill:#E8CDB0}
 .map-building .roof-inset{fill:var(--roof-inset)}
-.map-building .roof-ridge{fill:var(--roof-ridge);opacity:.9}
-.map-building .map-number{font-size:10.5px;fill:#334155}
-.map-building .roof-green ~ .map-number{fill:#fff}
+.map-building .roof{stroke:rgba(15,23,42,.18);stroke-width:.5;stroke-linejoin:round}
+.roof.r-green.top{fill:var(--rg-top)} .roof.r-green.lit{fill:var(--rg-lit)} .roof.r-green.mid{fill:var(--rg-mid)} .roof.r-green.dark{fill:var(--rg-dark)}
+.roof.r-blue.top{fill:var(--rb-top)} .roof.r-blue.lit{fill:var(--rb-lit)} .roof.r-blue.mid{fill:var(--rb-mid)} .roof.r-blue.dark{fill:var(--rb-dark)}
+.map-building .slab-top{fill:var(--slab);stroke:rgba(15,23,42,.12);stroke-width:.5}
+.map-building .slab-edge{fill:var(--slab-edge)}
+.map-building .eave-top{fill:#F7F7F5;stroke:rgba(15,23,42,.14);stroke-width:.5}
+.map-building .eave-edge{fill:var(--eave-edge)}
+.map-building .map-number{font-size:10.5px;font-weight:700;fill:#1E293B;paint-order:stroke;stroke:rgba(255,255,255,.85);stroke-width:3px;pointer-events:none}
+.map-building.neighbour{opacity:.75}
+.map-static{pointer-events:none}
 /* a building with open reports glows in its pin colour */
-.map-building.has-open .top{stroke:var(--pin-open);stroke-width:2.2}
-.map-building.has-working .top{stroke:var(--pin-working);stroke-width:2.2}
-.map-building.has-hot .top{stroke:var(--pin-hot);stroke-width:2.4}
-.map-building:hover .top,.map-building.selected .top{stroke:var(--iris);stroke-width:3}
+.map-building.has-open{filter:drop-shadow(0 0 2px var(--pin-open)) drop-shadow(0 0 5px rgba(42,82,240,.45))}
+.map-building.has-working{filter:drop-shadow(0 0 2px var(--pin-working)) drop-shadow(0 0 5px rgba(124,92,255,.45))}
+.map-building.has-hot{filter:drop-shadow(0 0 2px var(--pin-hot)) drop-shadow(0 0 6px rgba(229,72,77,.5))}
+.map-building.selected{filter:drop-shadow(0 0 2.5px var(--iris)) drop-shadow(0 0 8px rgba(42,82,240,.6))}
 .map-shadow{fill:var(--map-shadow)}
 .map-lot-line{stroke:rgba(255,255,255,.8);stroke-width:1.2}
+.map-fountain{fill:var(--map-water);stroke:#fff;stroke-width:2}
+.map-fountain-jet{fill:#fff;opacity:.9}
 .map-trunk{fill:var(--trunk)}
 .map-tree-shadow{fill:var(--map-shadow)}
 .map-tree{pointer-events:none}
 .map-building{transition:transform .18s ease}
-.map-building:hover{transform:translateY(-3px)}
+.map-building:not(.map-static):hover{transform:translateY(-3px)}
 @media (prefers-reduced-motion:no-preference){
   /* one moment: the campus rises when the map first appears */
   .map-building{transform-box:fill-box;transform-origin:50% 100%;animation:rise .7s cubic-bezier(.2,.8,.25,1.15) backwards;animation-delay:var(--d)}
@@ -1066,20 +1090,42 @@ body,button,input,select,textarea{font-family:inherit}
 @keyframes pin-drop{from{opacity:0;translate:0 -18px}to{opacity:1;translate:0 0}}
 @media (prefers-color-scheme:dark){
   :root{
-    --wall-white-lit:#C9D2E3; --wall-white-mid:#A9B4C9; --wall-white-dark:#8693AB;
-    --wall-cream-lit:#CFC7B6; --wall-cream-mid:#B2A993; --wall-cream-dark:#938A75;
-    --roof-flat:#D5DCE8; --roof-inset:#BCC6D7; --roof-green:#2F6F52; --roof-ridge:#245A42;
-    --floor-line:rgba(15,23,42,.25); --map-shadow:rgba(0,0,0,.35); --tree-hi:#4E8A57; --tree-lo:#24503A; --trunk:#5A4532;
+    --w-white:#C9D2E3; --w-white-m:#AEB8CC; --w-white-d:#8A96AE;
+    --w-cream:#CFC7B6; --w-cream-m:#B5AC98; --w-cream-d:#958C78;
+    --w-grey:#AEB6C4; --w-grey-m:#97A0AF; --w-grey-d:#7B8494;
+    --roof-flat:#D2D9E5; --roof-inset:#BAC4D5; --slab:#DCE2EC;
+    --win:#3E8C84; --win-d:#2C6E68; --map-shadow:rgba(0,0,0,.35);
+    --tree-hi:#4E8A57; --tree-lo:#24503A; --trunk:#5A4532; --blossom-hi:#E8B9CB; --blossom-lo:#B9708E;
   }
+  .map-building .map-number{fill:#0F172A}
 }
 
-/* The phone tab bar must never cover a form, dialog, drawer or the open menu.
-   It sits below every overlay, and steps aside while one is open. */
+/* ---------- Official illustrated campus map with report pins ---------- */
+.map-tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.map-switch button{min-height:32px;padding:0 14px;font-size:13px}
+.photo-map{position:relative;line-height:0;user-select:none}
+.photo-map img{display:block;width:100%;height:auto}
+.photo-spot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;line-height:normal}
+.photo-spot:hover,.photo-spot:focus-visible{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--iris);outline:none}
+.photo-spot.selected{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--iris)}
+.photo-pin{position:absolute;left:50%;bottom:calc(100% + 1px);transform:translateX(-50%);display:grid;place-items:center;width:30px;height:38px;
+  background:var(--pin-open);color:#fff;font-size:14px;font-weight:700;
+  clip-path:path("M15 38 L5 22 A15 15 0 1 1 25 22 Z");filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.photo-pin b{margin-top:-8px}
+/* near the top edge the pin hangs below the number instead, so it is never cut off */
+.photo-spot.below .photo-pin{bottom:auto;top:calc(100% + 1px);clip-path:path("M15 0 L5 16 A15 15 0 1 0 25 16 Z")}
+.photo-spot.below .photo-pin b{margin-top:8px}
+.photo-spot.working .photo-pin{background:var(--pin-working)}
+.photo-spot.hot .photo-pin{background:var(--pin-hot)}
+.photo-spot.has::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:3px solid var(--pin-open)}
+.photo-spot.has.working::after{border-color:var(--pin-working)}
+.photo-spot.has.hot::after{border-color:var(--pin-hot)}
+@media (prefers-reduced-motion:no-preference){
+  .photo-spot.hot::after{animation:spot-pulse 1.8s ease-out infinite}
+  .photo-pin{animation:pin-drop .5s cubic-bezier(.2,.9,.3,1.3) .3s backwards}
+}
+@keyframes spot-pulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 14px rgba(229,72,77,0)}}
+.photo-credit{position:absolute;left:10px;bottom:8px;margin:0;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.8);color:#334155;font-size:11px;line-height:1.6}
 @media (max-width:760px){
-  .tabbar{z-index:45}
-  body:has(.dialog-backdrop,.drawer-backdrop,.camera-overlay,.nav.open) .tabbar{display:none}
+  .photo-map{width:820px;max-width:none}
 }
-
-/* Connected: a single green light */
-.conn-light{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:999px;border:1px solid var(--border);background:var(--glass-white)}
-.conn-light i{width:10px;height:10px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(34,197,94,.18),0 0 10px rgba(34,197,94,.55)}

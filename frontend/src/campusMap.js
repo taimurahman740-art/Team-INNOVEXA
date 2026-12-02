@@ -36,18 +36,6 @@ export const BUILDINGS = {
 };
 
 // Open places that are also reportable (a broken bench on the square, a light on the track).
-// How each building looks in 3D: height in map units (about 5 per floor), wall material and roof.
-// Taken from the official illustrated campus map: the BIC and ICT buildings have green tiled roofs.
-export const LOOK = {
-  1: [66, "white", "green"], 2: [30, "white", "flat"], 3: [30, "white", "flat"], 4: [26, "white", "green"],
-  5: [20, "white", "flat"], 6: [24, "white", "flat"], 7: [12, "white", "flat"], 8: [34, "white", "flat"],
-  9: [38, "white", "flat"], 10: [28, "glass", "flat"], 11: [26, "cream", "green"], 12: [22, "cream", "green"],
-  13: [22, "cream", "green"], 14: [22, "cream", "green"], 15: [26, "cream", "green"], 16: [16, "cream", "green"],
-  17: [16, "cream", "green"], 19: [10, "cream", "green"], 20: [6, "cream", "green"], 21: [20, "cream", "green"],
-  22: [16, "red", "flat"], 24: [32, "orange", "flat"], 36: [10, "white", "flat"], 42: [6, "cream", "flat"],
-  43: [20, "white", "flat"], 46: [26, "white", "flat"], 47: [32, "white", "flat"], 48: [24, "white", "flat"],
-};
-
 // Clusters of trees: [x, y, spread x, spread y, how many].
 export const TREES = [
   [80, 520, 70, 50, 14], [200, 560, 90, 40, 12], [40, 440, 30, 30, 5], [548, 500, 60, 26, 9], [300, 560, 40, 40, 6],
@@ -60,6 +48,19 @@ export const PLACES = {
   26: ["Yongma Square", "용마광장", 589, 188, 20],
   32: ["Track and Field", "대운동장", 489, 206, 0],
   39: ["Shuttle Bus Stop", "순환버스정류장", 505, 277, 0],
+  41: ["Student Store (Convenience Store)", "학생휴게점(편의점)", 392, 168, 0],
+  45: ["Sports Facility Management Building", "체육시설관리동", 568, 326, 0],
+};
+
+// Where each number sits on the official illustrated campus map (public/campus-map.jpg, 1282 x 810 px).
+// Read off the map's own number markers, so pins land exactly on them.
+export const PHOTO_SIZE = [1282, 810];
+export const PHOTO_POS = {
+  1: [305, 253], 2: [413, 282], 3: [178, 417], 4: [434, 357], 5: [41, 515], 6: [76, 549], 7: [178, 579],
+  8: [551, 253], 9: [527, 232], 10: [609, 202], 11: [802, 152], 12: [862, 210], 13: [924, 272], 14: [983, 316],
+  15: [714, 207], 16: [714, 276], 17: [776, 324], 19: [807, 307], 20: [742, 327], 21: [933, 531], 22: [552, 329],
+  24: [301, 471], 26: [767, 269], 32: [626, 299], 36: [668, 433], 39: [636, 399], 41: [493, 266], 42: [482, 304],
+  43: [808, 66], 45: [725, 445],
 };
 
 export const LANDMARKS = [

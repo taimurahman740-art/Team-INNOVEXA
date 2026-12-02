@@ -25,6 +25,10 @@ class CampusMatchTests(unittest.TestCase):
         self.assertEqual(match_building("국제대학 본관"), 19)  # not the main office (본관)
         self.assertEqual(match_building("본관 1층"), 1)
         self.assertEqual(match_building(None, "Student Union, 2F"), 6)
+        # names from the older illustrated campus map land on the same buildings
+        self.assertEqual(match_building("제1공학관 301호"), 12)
+        self.assertEqual(match_building("사회과학관"), 2)
+        self.assertEqual(match_building("학생휴게점(편의점)"), 41)
 
     def test_unknown_places_are_not_guessed(self):
         self.assertIsNone(match_building("Engineering Building"))
