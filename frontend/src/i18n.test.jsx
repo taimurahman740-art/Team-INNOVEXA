@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it} from "vitest";
-import {startTranslator, tr} from "./i18n.js";
+import {LANGUAGES, makeTranslator, startTranslator, tr} from "./i18n.js";
+import zh from "./locales/zh.js";
+import ne from "./locales/ne.js";
+import bn from "./locales/bn.js";
 
 afterEach(() => { document.body.innerHTML = ""; document.documentElement.lang = "en"; });
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -38,5 +41,33 @@ describe("Korean translation", () => {
     expect(document.querySelector("h1").textContent).toBe("Overview");
     expect(late.textContent).toBe("Mark resolved");
     expect(document.querySelector("input").placeholder).toBe("Search reports");
+  });
+});
+
+describe("Chinese, Nepali and Bangla", () => {
+  it("offers five languages", () => {
+    expect(LANGUAGES.map(([c]) => c)).toEqual(["en", "ko", "zh", "ne", "bn"]);
+  });
+
+  it("translates fixed text, durations, dates and sentences", () => {
+    const z = makeTranslator(zh), n = makeTranslator(ne), b = makeTranslator(bn);
+    expect(z("Submit report")).toBe(zh.dict["Submit report"]);
+    expect(n("3 h ago")).toBe("3 घण्टा अघि");
+    expect(b("Nov 29, 2026")).toBe("29 নভেম্বর 2026");
+    expect(b("Report #2 updated to Resolved.")).toBe("রিপোর্ট #2-এর অবস্থা 'সমাধান হয়েছে' হয়েছে।");
+  });
+
+  it("leaves unknown text in English", () => {
+    expect(makeTranslator(bn)("Water leaking from ceiling")).toBeNull();
+  });
+
+  it("every locale translates the same strings", () => {
+    const keys = Object.keys(zh.dict).sort();
+    expect(Object.keys(ne.dict).sort()).toEqual(keys);
+    expect(Object.keys(bn.dict).sort()).toEqual(keys);
+    // Chinese alone sets its own list separator ("、") and joiner.
+    const templates = Object.keys(zh.t).filter(k => k !== "sep" && k !== "join").sort();
+    expect(Object.keys(ne.t).sort()).toEqual(templates);
+    expect(Object.keys(bn.t).sort()).toEqual(templates);
   });
 });

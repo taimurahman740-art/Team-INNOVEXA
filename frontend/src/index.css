@@ -733,9 +733,6 @@ input:focus,select:focus,textarea:focus{border-color:rgba(47,91,255,.6)}
 }
 
 /* Language switch in the header */
-.lang-toggle{min-height:36px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.04)}
-.lang-toggle:hover{border-color:var(--border-strong)}
-.lang-toggle:focus-visible{outline:none;box-shadow:var(--focus)}
 /* Korean reads better with keep-all line breaks */
 html[lang="ko"] body{word-break:keep-all}
 html[lang="ko"] .metric-value{white-space:nowrap}
@@ -975,7 +972,7 @@ body,button,input,select,textarea{font-family:inherit}
   .nav-link.active{background:rgba(110,139,255,.16);color:#C7D3FF;box-shadow:none}
   .nav-link.active svg{color:#C7D3FF}
   .safety-note{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.25);color:#FCA5A5}
-  .conn-pill,.icon-btn,.profile-chip,.lang-toggle{background:rgba(20,27,46,.85);color:var(--text)}
+  .conn-pill,.icon-btn,.profile-chip{background:rgba(20,27,46,.85);color:var(--text)}
   .panel,.metrics,.auth-card,.table-wrap{border-color:rgba(255,255,255,.06);box-shadow:0 0 0 1px rgba(255,255,255,.04),var(--soft-shadow)}
   .popover,.dialog,.drawer{background:rgba(20,27,46,.96);border-color:rgba(255,255,255,.08)}
   .welcome{background:radial-gradient(60% 120% at 0% 0%,rgba(70,100,230,.45),transparent 60%),radial-gradient(55% 120% at 100% 0%,rgba(130,80,230,.40),transparent 60%),radial-gradient(60% 120% at 70% 120%,rgba(40,150,130,.35),transparent 60%),#141B2E;border-color:rgba(255,255,255,.06)}
@@ -1129,3 +1126,17 @@ body,button,input,select,textarea{font-family:inherit}
 @media (max-width:760px){
   .photo-map{width:820px;max-width:none}
 }
+
+/* Language menu */
+.lang-select{position:relative;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px 0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(15,23,42,.04);cursor:pointer}
+.lang-select:hover{border-color:var(--border-strong)}
+.lang-select:focus-within{box-shadow:var(--focus)}
+.lang-select svg{color:var(--text-2);flex:none}
+.lang-select select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;padding:0 14px 0 0;min-height:auto;box-shadow:none;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:right 4px center,right 0 center;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
+.lang-select select:focus{outline:none;box-shadow:none}
+@media (prefers-color-scheme:dark){.lang-select{background:rgba(20,27,46,.85)}}
+/* Scripts that read better with their own fonts where the device has them */
+html[lang="ne"] body{font-family:"Pretendard Variable",Pretendard,"Noto Sans Devanagari","Nirmala UI","Mangal",sans-serif}
+html[lang="bn"] body{font-family:"Pretendard Variable",Pretendard,"Noto Sans Bengali","Nirmala UI","Vrinda",sans-serif}
+html[lang="zh"] body{font-family:"Pretendard Variable",Pretendard,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}

@@ -11,9 +11,14 @@
 
 export const LANG_KEY = "innovexa-lang";
 
+// The languages offered, each named in its own language.
+export const LANGUAGES = [["en", "English"], ["ko", "한국어"], ["zh", "中文"], ["ne", "नेपाली"], ["bn", "বাংলা"]];
+const CODES = LANGUAGES.map(([c]) => c);
+
 export function initialLang() {
-  try { const saved = localStorage.getItem(LANG_KEY); if (saved === "ko" || saved === "en") return saved; } catch { /* storage unavailable */ }
-  return (navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en";
+  try { const saved = localStorage.getItem(LANG_KEY); if (CODES.includes(saved)) return saved; } catch { /* storage unavailable */ }
+  const nav = (navigator.language || "").toLowerCase().slice(0, 2);
+  return CODES.includes(nav) ? nav : "en";
 }
 
 const CATEGORY = {Facility: "시설", Electrical: "전기", Plumbing: "배관", HVAC: "냉난방", "IT Infrastructure": "IT 인프라", IT: "IT 인프라", Cleaning: "청소", Safety: "안전", Other: "기타"};
@@ -390,7 +395,10 @@ const PATTERNS = [
 ];
 
 /** For text the translator cannot see, such as a browser confirm box. */
-export const say = text => (typeof document !== "undefined" && document.documentElement.lang === "ko" ? tr(text) ?? text : text);
+export const say = text => {
+  const t = typeof document !== "undefined" && translators[document.documentElement.lang];
+  return t ? t(text) ?? text : text;
+};
 
 /** Korean for one piece of interface text, or null when it should stay as it is. */
 export function tr(text) {
@@ -414,6 +422,124 @@ export function tr(text) {
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// Chinese, Nepali and Bangla. Each locale file (locales/<code>.js) holds:
+//   dict:   English text -> translation
+//   t:      sentence templates for the patterns below, with {0}, {1} … for the pieces
+//   units:  {day, h, min, under}: duration words, {n} for the number
+//   months: 12 month names; date/dateY/time templates; am/pm words
+//   origin: how a routing decision was made (see the routing pattern)
+// A pattern whose template is missing leaves that text in English rather than guessing.
+// ---------------------------------------------------------------------------
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DUR = /^(?:under 1 min|\d+ (?:days?|h|min))(?: \d+ (?:h|min))?$/;
+
+const GENERIC = [
+  [/^((?:under 1 min|\d+ (?:days?|h|min))(?: \d+ (?:h|min))?) ago$/, "ago", (m, h) => [h.d(m[1])]],
+  [/^Open (\d.*)$/, "openFor", (m, h) => [h.d(m[1])]],
+  [/^(Start|Resolve) overdue by (.+)$/, m => (m[1] === "Start" ? "startOverdue" : "resolveOverdue"), (m, h) => [h.d(m[2])]],
+  [/^(Start|Resolve) due in (.+)$/, m => (m[1] === "Start" ? "startDue" : "resolveDue"), (m, h) => [h.d(m[2])]],
+  [/^Details for report #(\d+)$/, "details", m => [m[1]]],
+  [/^Notifications, (\d+) new$/, "notifNew", m => [m[1]]],
+  [/^Mark report #(\d+) as resolved\?$/, "markResolvedQ", m => [m[1]]],
+  [/^Report #(\d+) updated to (.+)\.$/, "updatedTo", (m, h) => [m[1], h.w(m[2])]],
+  [/^Report #(\d+) priority confirmed as (\w+)\.$/, "prioConfirmed", (m, h) => [m[1], h.w(m[2])]],
+  [/^Report #(\d+) marked as a duplicate of #(\d+)\.$/, "dupOf", m => [m[1], m[2]]],
+  [/^Report #(\d+) moved to (.+)\.$/, "movedTo", (m, h) => [m[1], h.w(m[2])]],
+  [/^Report #(\d+) hidden\. It no longer appears in lists or statistics\.$/, "hidden", m => [m[1]]],
+  [/^Report #(\d+) is visible again\.$/, "visibleAgain", m => [m[1]]],
+  [/^Report #(\d+)$/, "reportN", m => [m[1]]],
+  [/^Reports routed to (.+)\.$/, "routedToDept", (m, h) => [h.w(m[1])]],
+  [/^Sent to (.+)\.$/, "sentTo", (m, h) => [h.w(m[1])]],
+  [/^A member of (.+) has this report\.$/, "memberHas", (m, h) => [h.w(m[1])]],
+  [/^(.+) is working on it\.$/, "workingOn", (m, h) => [h.w(m[1])]],
+  [/^Usually fixed in about (\d+) h$/, "usuallyFixed", m => [m[1]]],
+  [/^Expected around (.+)$/, "expected", (m, h) => [h.tr(m[1]) ?? m[1]]],
+  [/^Similar reports were usually fixed in about (\d+) h\. Staff can see it is still open\.$/, "similarLate", m => [m[1]]],
+  [/^Median of (\d+) similar resolved reports \((.+)\)\.$/, "median", (m, h) => [m[1], h.w(m[2])]],
+  [/^(\d+) other people also reported seeing this\.$/, "othersSaw", m => [m[1]]],
+  [/^(\d+) open reports? at other places$/, "otherPlaces", m => [m[1]]],
+  [/^Your report "(.+)" is now (.+)\.$/, "yourReport", (m, h) => [m[1], h.w(m[2])]],
+  [/^You also see this problem\. (\d+) in total\.$/, "youToo", m => [m[1]]],
+  [/^I see this problem too\. (\d+) so far\.$/, "iSeeToo", m => [m[1]]],
+  [/^(.+): (\d+) open$/, "bldOpen", m => [m[1], m[2]]],
+  [/^Use (.+) as category$/, "useAs", (m, h) => [h.w(m[1])]],
+  [/^Move to (.+)$/, "moveTo", (m, h) => [h.w(m[1])]],
+  [/^(Up|Down) (\d+)$/, m => m[1].toLowerCase(), m => [m[2]]],
+  [/^(High|Medium|Low) priority report not (started|resolved) within (.+)\.$/, m => (m[2] === "started" ? "notStarted" : "notResolved"), (m, h) => [h.w(m[1]), h.d(m[3])]],
+  [/^Safety risk score: (\d+) of 10$/, "risk", m => [m[1]]],
+  [/^Category: (.+)$/, "categoryIs", (m, h) => [h.w(m[1])]],
+  [/^Area traffic: (\w+)$/, "traffic", (m, h) => [h.w(m[1])]],
+  [/^Confirmed duplicate of #(\d+)$/, "confirmedDup", m => [m[1]]],
+  [/^From (\d+) resolved with history$/, "fromN", m => [m[1]]],
+  [/^In use \((\d+) groups\)$/, "inUse", m => [m[1]]],
+  [/^(High|Medium|Low): (start|resolve) within hours$/, m => (m[2] === "start" ? "startWithin" : "resolveWithin"), (m, h) => [h.w(m[1])]],
+  [/^(.+): (\d+) h$/, "labelHours", (m, h) => (h.has(m[1]) ? [h.w(m[1]), m[2]] : null)],
+  [/^(.+): (\d+)$/, "labelN", (m, h) => (h.has(m[1]) ? [h.w(m[1]), m[2]] : null)],
+  [/^Routed to (.+): category (\w+) (.+)\.$/, "routed", (m, h) => [h.w(m[1]), h.w(m[2]), h.origin(m[3])]],
+  [/^Photo may (also )?show (.+) \(AI suggestion, staff must confirm\)$/, m => (m[1] ? "photoMayAlso" : "photoMay"), (m, h) => [h.w(m[2])]],
+  [/^Similar reports \((.+)\) took about (\d+) h to resolve \(median of (\d+)\)$/, "similarTook", (m, h) => [h.w(m[1]), m[2], m[3]]],
+  [/^Keyword rules alone would have given (\w+)\.$/, "keywordAlone", (m, h) => [h.w(m[1])]],
+  [/^The Random Forest model predicted (\w+) priority\.$/, "rfPredicted", (m, h) => [h.w(m[1])]],
+  [/^AI suggests (.+) \((strong|moderate) match\)\.$/, m => (m[2] === "strong" ? "aiStrong" : "aiModerate"), (m, h) => [h.w(m[1])]],
+  [/^Possible hazard: (.+?)( \(also (.+)\))?\.$/, m => (m[3] ? "hazardAlso" : "hazard"), (m, h) => [h.w(m[1]), m[3] ? m[3].split(", ").map(h.w).join(h.sep) : ""]],
+  [/^Priority model retrained on (\d+) reports \((\d+) confirmed by staff\)\.$/, "retrained", m => [m[1], m[2]]],
+  [/^Moved from (.+) to (.+) by (.+), (.+?)(?:: (.+))?$/, "movedFrom", (m, h) => [h.w(m[1]), h.w(m[2]), m[3], h.tr(m[4]) ?? m[4], m[5] ? `: ${m[5]}` : ""]],
+];
+
+function dateIn(L, mon, day, year) { return L.t.dateY.replace("{m}", L.months[MON.indexOf(mon)]).replace("{d}", day).replace("{y}", year); }
+
+/** A translator for one locale file. Returns null for text it does not know, which then stays in English. */
+export function makeTranslator(L) {
+  const lookup = k => L.dict[k] ?? L.dict[k.charAt(0).toUpperCase() + k.slice(1)];
+  const d = text => text.replace(/under 1 min/, L.units.under)
+    .replace(/(\d+) days?/, (_, n) => L.units.day.replace("{n}", n)).replace(/(\d+) h\b/, (_, n) => L.units.h.replace("{n}", n)).replace(/(\d+) min\b/, (_, n) => L.units.min.replace("{n}", n));
+  const fill = (tpl, args) => tpl.replace(/\{(\d)\}/g, (_, i) => args[Number(i)] ?? "");
+  const h = {w: k => lookup(k) ?? k, d, has: k => lookup(k) !== undefined, origin: k => L.origin?.[k] ?? k, sep: L.t.sep ?? ", ", tr: null};
+  const time = (hh, mm, ap) => L.t.time.replace("{h}", Number(hh)).replace("{mm}", mm).replace("{ap}", ap === "AM" ? L.am : L.pm);
+  function one(core) {
+    const known = lookup(core);
+    if (known !== undefined) return known;
+    if (DUR.test(core)) return d(core);
+    let m = core.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d+), (\d{4})$/);
+    if (m) return dateIn(L, m[1], m[2], m[3]);
+    m = core.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d+), (\d\d):(\d\d) (AM|PM)(?: by (.+))?$/);
+    if (m) return L.t.dateTime.replace("{m}", L.months[MON.indexOf(m[1])]).replace("{d}", m[2]).replace("{time}", time(m[3], m[4], m[5])) + (m[6] ? `, ${m[6]}` : "");
+    m = core.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d+)$/);
+    if (m) return L.t.date.replace("{m}", L.months[MON.indexOf(m[1])]).replace("{d}", m[2]);
+    m = core.match(/^Reports per week: (.+)$/);
+    if (m && L.t.perWeek) return L.t.perWeek.replace("{0}", m[1].replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d+) (\d+)/g, (_, mo, dd, n) => `${L.t.date.replace("{m}", L.months[MON.indexOf(mo)]).replace("{d}", dd)} ${n}`));
+    for (const [re, id, args] of GENERIC) {
+      const mm = core.match(re); if (!mm) continue;
+      const key = typeof id === "function" ? id(mm) : id;
+      const tpl = L.t[key]; if (!tpl) continue;
+      const a = args(mm, h); if (!a) continue;
+      return fill(tpl, a);
+    }
+    return null;
+  }
+  function translate(text) {
+    if (!text) return null;
+    const core = text.trim();
+    if (!core || !/[A-Za-z]/.test(core)) return null;
+    const direct = one(core);
+    if (direct !== null) return direct;
+    const parts = core.split(SENTENCE);
+    if (parts.length > 1) { const done = parts.map(one); if (done.every(x => x !== null)) return done.join(L.t.join ?? " "); }
+    if (core.includes(", ")) { const items = core.split(", ").map(lookup); if (items.every(x => x !== undefined)) return items.join(h.sep); }
+    return null;
+  }
+  h.tr = translate;
+  return translate;
+}
+
+const LOADERS = {zh: () => import("./locales/zh.js"), ne: () => import("./locales/ne.js"), bn: () => import("./locales/bn.js")};
+const translators = {ko: tr};
+async function translatorFor(lang) {
+  if (!translators[lang] && LOADERS[lang]) translators[lang] = makeTranslator((await LOADERS[lang]()).default);
+  return translators[lang];
+}
+
 const ATTRS = ["placeholder", "aria-label", "title", "alt"];
 const original = new WeakMap(); // node -> {text, translated} so English can be restored
 
@@ -422,54 +548,70 @@ const original = new WeakMap(); // node -> {text, translated} so English can be 
 function skip(el, forText = true) {
   return !el || el.closest(`[translate="no"], script, style, code, .preview-ribbon${forText ? ", textarea" : ""}`);
 }
-function translateNode(node, lang) {
+function translateNode(node, lang, T) {
   const el = node.parentElement;
   if (skip(el)) return;
   const seen = original.get(node);
-  const current = node.nodeValue;
-  if (seen && current === seen.translated) { if (lang === "en") node.nodeValue = seen.text; return; }
+  let source = node.nodeValue;
+  if (seen && source === seen.translated) {
+    if (lang === "en") { node.nodeValue = seen.text; original.delete(node); return; }
+    if (seen.lang === lang) return;
+    source = seen.text;                     // switching between two other languages: start from the English
+  }
   if (lang === "en") { original.delete(node); return; }
-  const ko = tr(current);
-  if (ko === null) return;
-  const lead = current.match(/^\s*/)[0], trail = current.match(/\s*$/)[0];
-  const value = lead + ko + trail;
-  original.set(node, {text: current, translated: value});
+  const out = T(source);
+  if (out === null) { if (seen && source === seen.text) { node.nodeValue = source; original.delete(node); } return; }
+  const lead = source.match(/^\s*/)[0], trail = source.match(/\s*$/)[0];
+  const value = lead + out + trail;
+  original.set(node, {text: source, translated: value, lang});
   node.nodeValue = value;
 }
-function translateAttrs(el, lang) {
+function translateAttrs(el, lang, T) {
   if (skip(el, false)) return;
   for (const a of ATTRS) {
     if (!el.hasAttribute(a)) continue;
     const key = `data-i18n-${a}`;
-    const v = el.getAttribute(a);
-    if (lang === "en") { if (el.hasAttribute(key) && v === el.getAttribute(`${key}-ko`)) { el.setAttribute(a, el.getAttribute(key)); } continue; }
-    if (el.getAttribute(`${key}-ko`) === v) continue;
-    const ko = tr(v);
-    if (ko === null) continue;
-    el.setAttribute(key, v); el.setAttribute(`${key}-ko`, ko); el.setAttribute(a, ko);
+    let v = el.getAttribute(a);
+    const isOurs = el.hasAttribute(key) && v === el.getAttribute(`${key}-tr`);
+    if (isOurs) {
+      if (lang === "en" || el.getAttribute(`${key}-lang`) !== lang) { v = el.getAttribute(key); el.setAttribute(a, v); }
+      if (lang === "en" || el.getAttribute(`${key}-lang`) === lang) continue;
+    }
+    if (lang === "en") continue;
+    const out = T(v);
+    if (out === null) continue;
+    el.setAttribute(key, v); el.setAttribute(`${key}-tr`, out); el.setAttribute(`${key}-lang`, lang); el.setAttribute(a, out);
   }
 }
-function walk(root, lang) {
-  if (root.nodeType === Node.TEXT_NODE) { translateNode(root, lang); return; }
+function walk(root, lang, T) {
+  if (root.nodeType === Node.TEXT_NODE) { translateNode(root, lang, T); return; }
   if (root.nodeType !== Node.ELEMENT_NODE) return;
-  translateAttrs(root, lang);
-  root.querySelectorAll("*").forEach(el => translateAttrs(el, lang));
+  translateAttrs(root, lang, T);
+  root.querySelectorAll("*").forEach(el => translateAttrs(el, lang, T));
   const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  while (it.nextNode()) translateNode(it.currentNode, lang);
+  while (it.nextNode()) translateNode(it.currentNode, lang, T);
 }
 
-/** Translate the page now and keep it translated while React updates it. Returns a stop function. */
-export function startTranslator(lang, root = document.body) {
-  document.documentElement.lang = lang;
-  walk(root, lang);
+function observe(root, lang, T) {
+  walk(root, lang, T);
   if (lang === "en") return () => {};
   const observer = new MutationObserver(records => {
     for (const r of records) {
-      if (r.type === "characterData") translateNode(r.target, lang);
-      else if (r.type === "attributes") translateAttrs(r.target, lang);
-      else r.addedNodes.forEach(n => walk(n, lang));
+      if (r.type === "characterData") translateNode(r.target, lang, T);
+      else if (r.type === "attributes") translateAttrs(r.target, lang, T);
+      else r.addedNodes.forEach(n => walk(n, lang, T));
     }
   });
   observer.observe(root, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS});
   return () => observer.disconnect();
+}
+
+/** Translate the page now and keep it translated while React updates it. Returns a stop function.
+ *  English and Korean start at once; Chinese, Nepali and Bangla load their word list first. */
+export function startTranslator(lang, root = document.body) {
+  document.documentElement.lang = lang;
+  if (lang === "en" || lang === "ko") return observe(root, lang, lang === "ko" ? tr : () => null);
+  let stop = null, stopped = false;
+  translatorFor(lang).then(T => { if (!stopped && T) stop = observe(root, lang, T); }).catch(() => { /* stays in English */ });
+  return () => { stopped = true; stop?.(); };
 }
