@@ -26,7 +26,7 @@ const dict = {
   "For immediate danger, contact campus security directly.": "如遇紧急危险，请直接联系校园保安。",
   "INNOVEXA Smart Campus Facility and Issue Management System": "INNOVEXA 智慧校园设施与问题管理系统",
   "Tongmyong University capstone prototype": "东明大学毕业设计原型",
-  "Backend connected": "服务器已连接", "Connecting…": "正在连接…", "Demo mode": "演示模式", "Report issue": "报告问题", "Dismiss notification": "关闭通知",
+  "Backend connected": "服务器已连接", "Connecting…": "正在连接…", "Demo mode": "演示模式", Appearance: "外观", Auto: "自动", Light: "浅色", Dark: "深色", "Report issue": "报告问题", "Dismiss notification": "关闭通知",
   "Connected: reports are loaded from the database.": "已连接：报告从数据库加载。",
   "The campus server is waking up or unreachable. Sample records are shown until it answers; the app keeps trying.": "校园服务器正在启动或无法连接。在其响应之前显示示例记录，应用会继续重试。",
   "Demo mode: connect the backend to save reports.": "演示模式：连接服务器后才能保存报告。",
