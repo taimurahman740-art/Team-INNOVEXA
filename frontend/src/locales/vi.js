@@ -26,7 +26,7 @@ const dict = {
   "For immediate danger, contact campus security directly.": "Khi có nguy hiểm tức thời, hãy liên hệ trực tiếp bảo vệ khuôn viên.",
   "INNOVEXA Smart Campus Facility and Issue Management System": "INNOVEXA, hệ thống quản lý cơ sở vật chất và sự cố khuôn viên thông minh",
   "Tongmyong University capstone prototype": "Nguyên mẫu đồ án tốt nghiệp, Đại học Tongmyong",
-  "Backend connected": "Đã kết nối máy chủ", "Connecting…": "Đang kết nối…", "Demo mode": "Chế độ demo", "Report issue": "Báo cáo sự cố", "Dismiss notification": "Đóng thông báo",
+  "Backend connected": "Đã kết nối máy chủ", "Connecting…": "Đang kết nối…", "Demo mode": "Chế độ demo", Appearance: "Giao diện", Auto: "Tự động", Light: "Sáng", Dark: "Tối", "Report issue": "Báo cáo sự cố", "Dismiss notification": "Đóng thông báo",
   "Connected: reports are loaded from the database.": "Đã kết nối: báo cáo được tải từ cơ sở dữ liệu.",
   "The campus server is waking up or unreachable. Sample records are shown until it answers; the app keeps trying.": "Máy chủ đang khởi động hoặc không truy cập được. Dữ liệu mẫu được hiển thị cho đến khi máy chủ phản hồi; ứng dụng sẽ tiếp tục thử.",
   "Demo mode: connect the backend to save reports.": "Chế độ demo: hãy kết nối máy chủ để lưu báo cáo.",

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Activity, AlertTriangle, BellRing, Languages, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
+import {Activity, AlertTriangle, BellRing, Languages, Monitor, Moon, Sun, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
 import {API_BASE, getIssueTracking, getIssues, patchStatus, patchStatusWithPhoto} from "./api.js";
 import CampusMap from "./CampusMap.jsx";
 import MeTooButton from "./MeToo.jsx";
@@ -11,6 +11,7 @@ import ReportDialog from "./ReportDialog.jsx";
 import {MyReports, Notifications} from "./MyReports.jsx";
 import {useStaffSession} from "./staffSession.js";
 import {LANGUAGES, LANG_KEY, initialLang, startTranslator} from "./i18n.js";
+import {THEMES, applyTheme, initialTheme} from "./theme.js";
 import {CategoryTag, EmptyState, Metric, PriorityBadge, SkeletonRows, StatusBadge, Toast} from "./components.jsx";
 import {formatDate, isOpen, timeAgo} from "./ui.js";
 import {loadMyReports, markAllSeen, mergeTracking, rememberReport, saveMyReports, unreadUpdates} from "./myReports.js";
@@ -112,6 +113,8 @@ export default function App() {
  // Korean / English. The translator rewrites interface text in the page; the choice is remembered on this device.
  const [lang,setLang]=useState(initialLang);
  useEffect(()=>{try{localStorage.setItem(LANG_KEY,lang);}catch{/* storage unavailable */} return startTranslator(lang);},[lang]);
+ const [theme,setTheme]=useState(initialTheme);
+ useEffect(()=>applyTheme(theme),[theme]);
 
  async function update(id,status,token,note,photo){const item=await (photo?patchStatusWithPhoto(id,status,token,note,photo):patchStatus(id,status,token,note));setIssues(old=>old.map(i=>i.id===id?item:i));setToast(`Report #${id} updated to ${status}.`);return item;}
  const publicRefresh=useRef(null); // set below; lets staff actions reload the public list
@@ -226,6 +229,13 @@ export default function App() {
       <Languages size={15} aria-hidden="true"/>
       <select value={lang} onChange={e=>setLang(e.target.value)} aria-label="Language / 언어 / 语言 / भाषा / ভাষা / Ngôn ngữ">
        {LANGUAGES.map(([code,name])=><option key={code} value={code} lang={code}>{name}</option>)}
+      </select>
+     </label>
+     {/* Appearance: Auto follows the phone or computer; Light and Dark stay fixed. */}
+     <label className="lang-select theme-select" title="Appearance">
+      {theme==="dark"?<Moon size={15} aria-hidden="true"/>:theme==="light"?<Sun size={15} aria-hidden="true"/>:<Monitor size={15} aria-hidden="true"/>}
+      <select value={theme} onChange={e=>setTheme(e.target.value)} aria-label="Appearance">
+       {THEMES.map(t=><option key={t} value={t}>{{auto:"Auto",light:"Light",dark:"Dark"}[t]}</option>)}
       </select>
      </label>
      {/* Connected: just a green light (name on hover and for screen readers). Otherwise the words say what is wrong. */}

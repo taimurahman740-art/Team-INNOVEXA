@@ -948,10 +948,9 @@ body,button,input,select,textarea{font-family:inherit}
 }
 
 /* ============================================================
-   Dark mode: follows the phone or computer setting
+   Dark mode: html[data-theme="dark"], set by theme.js (Auto follows the phone or computer)
    ============================================================ */
-@media (prefers-color-scheme:dark){
-  :root{
+  html[data-theme="dark"]{
     color-scheme:dark;
     --canvas:#0B1020; --bg:var(--canvas); --surface:#141B2E; --subtle:#10172A;
     --text:#E7ECF6; --text-2:#9AA6BD; --border:rgba(226,232,240,.10); --border-strong:rgba(226,232,240,.20);
@@ -965,46 +964,45 @@ body,button,input,select,textarea{font-family:inherit}
     --map-park:#24412F; --map-water:#1F4A66; --map-lot:#263142; --map-pitch:#2F6A3A; --map-plaza:#3A3528;
     --map-road:#33405A; --map-road-edge:#222C40; --map-building:#DCE3F0; --map-side:#7D8AA3; --map-roof:#B8C4DE; --map-label:#B4BFD3;
   }
-  body::before{background:radial-gradient(36vmax 28vmax at 12% 8%,rgba(70,90,200,.30),transparent 65%),radial-gradient(32vmax 26vmax at 88% 6%,rgba(110,70,200,.25),transparent 65%),radial-gradient(34vmax 28vmax at 80% 92%,rgba(40,140,120,.18),transparent 65%)}
-  .sidebar{background:rgba(12,17,32,.72);border-right-color:rgba(255,255,255,.06)}
-  .nav-heading,.nav-link{color:var(--text-2)}
-  .nav-link:hover{background:rgba(255,255,255,.05);color:var(--text)}
-  .nav-link.active{background:rgba(110,139,255,.16);color:#C7D3FF;box-shadow:none}
-  .nav-link.active svg{color:#C7D3FF}
-  .safety-note{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.25);color:#FCA5A5}
-  .conn-pill,.icon-btn,.profile-chip{background:rgba(20,27,46,.85);color:var(--text)}
-  .panel,.metrics,.auth-card,.table-wrap{border-color:rgba(255,255,255,.06);box-shadow:0 0 0 1px rgba(255,255,255,.04),var(--soft-shadow)}
-  .popover,.dialog,.drawer{background:rgba(20,27,46,.96);border-color:rgba(255,255,255,.08)}
-  .welcome{background:radial-gradient(60% 120% at 0% 0%,rgba(70,100,230,.45),transparent 60%),radial-gradient(55% 120% at 100% 0%,rgba(130,80,230,.40),transparent 60%),radial-gradient(60% 120% at 70% 120%,rgba(40,150,130,.35),transparent 60%),#141B2E;border-color:rgba(255,255,255,.06)}
-  .welcome::after{background:linear-gradient(100deg,transparent,rgba(255,255,255,.08),transparent)}
-  .welcome p{color:var(--text-2)}
-  .welcome .btn-secondary,.welcome .btn-secondary:hover:not(:disabled){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:var(--text)}
-  .btn-secondary,.btn-secondary:hover:not(:disabled){background:rgba(255,255,255,.06);color:var(--text)}
-  .btn-ghost{color:var(--text)}
-  .segmented button.active{background:rgba(255,255,255,.10);color:var(--text)}
-  input,select,textarea{background:#0F1526;color:var(--text);border-color:rgba(255,255,255,.14)}
-  .ai-panel{background:linear-gradient(#141B2E,#141B2E) padding-box,linear-gradient(135deg,#3E55C9,#6B4FD0,#2C8C7A) border-box}
-  .dropzone{background:rgba(255,255,255,.03)}
-  .dropzone:hover,.dropzone.dragging{background:rgba(110,139,255,.08)}
-  .table tbody tr:hover td{background:rgba(255,255,255,.03)}
-  .skeleton-row span,.skeleton-line{background:linear-gradient(90deg,#1B2338 0%,#232C44 50%,#1B2338 100%);background-size:200% 100%}
-  .bar-track{background:#1E2740}
-  .badge-priority-low,.badge-status-submitted,.badge-feature-pending{background:rgba(255,255,255,.08);color:#C4CCDB}
-  .badge-status-assigned{color:#B9C7FF}
-  .tag{color:#C4CCDB}
-  .ai-tag,.ai-note{background:rgba(139,92,246,.16);border-color:rgba(139,92,246,.3);color:#D4C4FF}
-  .parcel-hero{background:radial-gradient(70% 140% at 0% 0%,rgba(70,100,230,.4),transparent 60%),radial-gradient(60% 140% at 100% 0%,rgba(130,80,230,.35),transparent 60%),var(--surface)}
-  .parcel-hero.stage-3{background:radial-gradient(70% 140% at 0% 0%,rgba(34,197,94,.3),transparent 60%),radial-gradient(60% 140% at 100% 0%,rgba(40,150,130,.3),transparent 60%),var(--surface)}
-  .eta-late{border-color:rgba(245,158,11,.35)}
-  .tabbar{background:rgba(16,22,38,.88);border-color:rgba(255,255,255,.08)}
-  .map-building .top{stroke:rgba(0,0,0,.35)}
-  .map-pin .pin-body{stroke:#0B1020}
-  .banner-ok{color:var(--success-text)}
-  .ai-message-success{color:#C7D3FF}
-  .ai-message-warning{border-color:rgba(239,68,68,.35)}
-  .ai-message-unavailable{border-color:rgba(245,158,11,.35)}
-  .ai-photo .ai-remove{background:rgba(15,21,38,.85);color:var(--text);border-color:rgba(255,255,255,.18)}
-}
+  :where(html[data-theme="dark"]) body::before{background:radial-gradient(36vmax 28vmax at 12% 8%,rgba(70,90,200,.30),transparent 65%),radial-gradient(32vmax 26vmax at 88% 6%,rgba(110,70,200,.25),transparent 65%),radial-gradient(34vmax 28vmax at 80% 92%,rgba(40,140,120,.18),transparent 65%)}
+  :where(html[data-theme="dark"]) .sidebar{background:rgba(12,17,32,.72);border-right-color:rgba(255,255,255,.06)}
+  :where(html[data-theme="dark"]) .nav-heading,:where(html[data-theme="dark"]) .nav-link{color:var(--text-2)}
+  :where(html[data-theme="dark"]) .nav-link:hover{background:rgba(255,255,255,.05);color:var(--text)}
+  :where(html[data-theme="dark"]) .nav-link.active{background:rgba(110,139,255,.16);color:#C7D3FF;box-shadow:none}
+  :where(html[data-theme="dark"]) .nav-link.active svg{color:#C7D3FF}
+  :where(html[data-theme="dark"]) .safety-note{background:rgba(239,68,68,.10);border-color:rgba(239,68,68,.25);color:#FCA5A5}
+  :where(html[data-theme="dark"]) .conn-pill,:where(html[data-theme="dark"]) .icon-btn,:where(html[data-theme="dark"]) .profile-chip{background:rgba(20,27,46,.85);color:var(--text)}
+  :where(html[data-theme="dark"]) .panel,:where(html[data-theme="dark"]) .metrics,:where(html[data-theme="dark"]) .auth-card,:where(html[data-theme="dark"]) .table-wrap{border-color:rgba(255,255,255,.06);box-shadow:0 0 0 1px rgba(255,255,255,.04),var(--soft-shadow)}
+  :where(html[data-theme="dark"]) .popover,:where(html[data-theme="dark"]) .dialog,:where(html[data-theme="dark"]) .drawer{background:rgba(20,27,46,.96);border-color:rgba(255,255,255,.08)}
+  :where(html[data-theme="dark"]) .welcome{background:radial-gradient(60% 120% at 0% 0%,rgba(70,100,230,.45),transparent 60%),radial-gradient(55% 120% at 100% 0%,rgba(130,80,230,.40),transparent 60%),radial-gradient(60% 120% at 70% 120%,rgba(40,150,130,.35),transparent 60%),#141B2E;border-color:rgba(255,255,255,.06)}
+  :where(html[data-theme="dark"]) .welcome::after{background:linear-gradient(100deg,transparent,rgba(255,255,255,.08),transparent)}
+  :where(html[data-theme="dark"]) .welcome p{color:var(--text-2)}
+  :where(html[data-theme="dark"]) .welcome .btn-secondary,:where(html[data-theme="dark"]) .welcome .btn-secondary:hover:not(:disabled){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:var(--text)}
+  :where(html[data-theme="dark"]) .btn-secondary,:where(html[data-theme="dark"]) .btn-secondary:hover:not(:disabled){background:rgba(255,255,255,.06);color:var(--text)}
+  :where(html[data-theme="dark"]) .btn-ghost{color:var(--text)}
+  :where(html[data-theme="dark"]) .segmented button.active{background:rgba(255,255,255,.10);color:var(--text)}
+  :where(html[data-theme="dark"]) input,:where(html[data-theme="dark"]) select,:where(html[data-theme="dark"]) textarea{background:#0F1526;color:var(--text);border-color:rgba(255,255,255,.14)}
+  :where(html[data-theme="dark"]) .ai-panel{background:linear-gradient(#141B2E,#141B2E) padding-box,linear-gradient(135deg,#3E55C9,#6B4FD0,#2C8C7A) border-box}
+  :where(html[data-theme="dark"]) .dropzone{background:rgba(255,255,255,.03)}
+  :where(html[data-theme="dark"]) .dropzone:hover,:where(html[data-theme="dark"]) .dropzone.dragging{background:rgba(110,139,255,.08)}
+  :where(html[data-theme="dark"]) .table tbody tr:hover td{background:rgba(255,255,255,.03)}
+  :where(html[data-theme="dark"]) .skeleton-row span,:where(html[data-theme="dark"]) .skeleton-line{background:linear-gradient(90deg,#1B2338 0%,#232C44 50%,#1B2338 100%);background-size:200% 100%}
+  :where(html[data-theme="dark"]) .bar-track{background:#1E2740}
+  :where(html[data-theme="dark"]) .badge-priority-low,:where(html[data-theme="dark"]) .badge-status-submitted,:where(html[data-theme="dark"]) .badge-feature-pending{background:rgba(255,255,255,.08);color:#C4CCDB}
+  :where(html[data-theme="dark"]) .badge-status-assigned{color:#B9C7FF}
+  :where(html[data-theme="dark"]) .tag{color:#C4CCDB}
+  :where(html[data-theme="dark"]) .ai-tag,:where(html[data-theme="dark"]) .ai-note{background:rgba(139,92,246,.16);border-color:rgba(139,92,246,.3);color:#D4C4FF}
+  :where(html[data-theme="dark"]) .parcel-hero{background:radial-gradient(70% 140% at 0% 0%,rgba(70,100,230,.4),transparent 60%),radial-gradient(60% 140% at 100% 0%,rgba(130,80,230,.35),transparent 60%),var(--surface)}
+  :where(html[data-theme="dark"]) .parcel-hero.stage-3{background:radial-gradient(70% 140% at 0% 0%,rgba(34,197,94,.3),transparent 60%),radial-gradient(60% 140% at 100% 0%,rgba(40,150,130,.3),transparent 60%),var(--surface)}
+  :where(html[data-theme="dark"]) .eta-late{border-color:rgba(245,158,11,.35)}
+  :where(html[data-theme="dark"]) .tabbar{background:rgba(16,22,38,.88);border-color:rgba(255,255,255,.08)}
+  :where(html[data-theme="dark"]) .map-building .top{stroke:rgba(0,0,0,.35)}
+  :where(html[data-theme="dark"]) .map-pin .pin-body{stroke:#0B1020}
+  :where(html[data-theme="dark"]) .banner-ok{color:var(--success-text)}
+  :where(html[data-theme="dark"]) .ai-message-success{color:#C7D3FF}
+  :where(html[data-theme="dark"]) .ai-message-warning{border-color:rgba(239,68,68,.35)}
+  :where(html[data-theme="dark"]) .ai-message-unavailable{border-color:rgba(245,158,11,.35)}
+  :where(html[data-theme="dark"]) .ai-photo .ai-remove{background:rgba(15,21,38,.85);color:var(--text);border-color:rgba(255,255,255,.18)}
 
 /* Recent activity: Me too sits beside the status instead of stacking under it */
 .item-list li .me-too{margin-left:auto;flex:none}
@@ -1085,8 +1083,7 @@ body,button,input,select,textarea{font-family:inherit}
 @keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @keyframes shade-in{from{opacity:0}to{opacity:1}}
 @keyframes pin-drop{from{opacity:0;translate:0 -18px}to{opacity:1;translate:0 0}}
-@media (prefers-color-scheme:dark){
-  :root{
+  html[data-theme="dark"]{
     --w-white:#C9D2E3; --w-white-m:#AEB8CC; --w-white-d:#8A96AE;
     --w-cream:#CFC7B6; --w-cream-m:#B5AC98; --w-cream-d:#958C78;
     --w-grey:#AEB6C4; --w-grey-m:#97A0AF; --w-grey-d:#7B8494;
@@ -1094,8 +1091,7 @@ body,button,input,select,textarea{font-family:inherit}
     --win:#3E8C84; --win-d:#2C6E68; --map-shadow:rgba(0,0,0,.35);
     --tree-hi:#4E8A57; --tree-lo:#24503A; --trunk:#5A4532; --blossom-hi:#E8B9CB; --blossom-lo:#B9708E;
   }
-  .map-building .map-number{fill:#0F172A}
-}
+  :where(html[data-theme="dark"]) .map-building .map-number{fill:#0F172A}
 
 /* ---------- Official illustrated campus map with report pins ---------- */
 .map-tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
@@ -1135,9 +1131,15 @@ body,button,input,select,textarea{font-family:inherit}
 .lang-select select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;padding:0 14px 0 0;min-height:auto;box-shadow:none;cursor:pointer;
   background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:right 4px center,right 0 center;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 .lang-select select:focus{outline:none;box-shadow:none}
-@media (prefers-color-scheme:dark){.lang-select{background:rgba(20,27,46,.85)}}
+:where(html[data-theme="dark"]) .lang-select{background:rgba(20,27,46,.85)}
 /* Scripts that read better with their own fonts where the device has them */
 html[lang="ne"] body{font-family:"Pretendard Variable",Pretendard,"Noto Sans Devanagari","Nirmala UI","Mangal",sans-serif}
 html[lang="bn"] body{font-family:"Pretendard Variable",Pretendard,"Noto Sans Bengali","Nirmala UI","Vrinda",sans-serif}
 html[lang="zh"] body{font-family:"Pretendard Variable",Pretendard,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
 html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+
+/* Appearance menu: on phones only the icon shows; the whole pill still opens the menu. */
+@media (max-width:560px){
+  .theme-select{position:relative;width:36px;padding:0;justify-content:center}
+  .theme-select select{position:absolute;inset:0;width:100%;opacity:0;padding:0}
+}

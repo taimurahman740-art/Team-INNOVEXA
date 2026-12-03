@@ -54,7 +54,7 @@ export const KO = {
   "For immediate danger, contact campus security directly.": "긴급한 위험은 캠퍼스 보안팀에 바로 연락하세요.",
   "INNOVEXA Smart Campus Facility and Issue Management System": "INNOVEXA 스마트 캠퍼스 시설·이슈 관리 시스템",
   "Tongmyong University capstone prototype": "동명대학교 캡스톤 프로토타입",
-  "Backend connected": "서버 연결됨", "Connecting…": "연결 중…", "Demo mode": "데모 모드", "Report issue": "문제 신고", "Dismiss notification": "알림 닫기",
+  "Backend connected": "서버 연결됨", "Connecting…": "연결 중…", "Demo mode": "데모 모드", Appearance: "화면 모드", Auto: "자동", Light: "라이트", Dark: "다크", "Report issue": "문제 신고", "Dismiss notification": "알림 닫기",
   "Connected: reports are loaded from the database.": "연결됨: 데이터베이스에서 신고를 불러왔습니다.",
   "The campus server is waking up or unreachable. Sample records are shown until it answers; the app keeps trying.": "캠퍼스 서버가 깨어나는 중이거나 연결할 수 없습니다. 응답할 때까지 예시 데이터를 보여 주며, 계속 다시 시도합니다.",
   "Demo mode: connect the backend to save reports.": "데모 모드: 신고를 저장하려면 서버에 연결하세요.",

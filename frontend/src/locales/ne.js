@@ -26,7 +26,7 @@ const dict = {
   "For immediate danger, contact campus security directly.": "तत्काल खतरा भए सिधै क्याम्पस सुरक्षालाई सम्पर्क गर्नुहोस्।",
   "INNOVEXA Smart Campus Facility and Issue Management System": "INNOVEXA स्मार्ट क्याम्पस सुविधा र समस्या व्यवस्थापन प्रणाली",
   "Tongmyong University capstone prototype": "तोङम्योङ विश्वविद्यालय क्याप्स्टोन प्रोटोटाइप",
-  "Backend connected": "सर्भर जोडिएको", "Connecting…": "जोड्दै…", "Demo mode": "डेमो मोड", "Report issue": "समस्या रिपोर्ट", "Dismiss notification": "सूचना हटाउनुहोस्",
+  "Backend connected": "सर्भर जोडिएको", "Connecting…": "जोड्दै…", "Demo mode": "डेमो मोड", Appearance: "रूप", Auto: "स्वचालित", Light: "उज्यालो", Dark: "अँध्यारो", "Report issue": "समस्या रिपोर्ट", "Dismiss notification": "सूचना हटाउनुहोस्",
   "Connected: reports are loaded from the database.": "जोडियो: रिपोर्टहरू डाटाबेसबाट लोड भए।",
   "The campus server is waking up or unreachable. Sample records are shown until it answers; the app keeps trying.": "क्याम्पस सर्भर सुरु हुँदैछ वा पुग्न सकिएन। जवाफ नआएसम्म नमुना रेकर्ड देखाइन्छ; एपले प्रयास गरिरहन्छ।",
   "Demo mode: connect the backend to save reports.": "डेमो मोड: रिपोर्ट सुरक्षित गर्न सर्भरसँग जोड्नुहोस्।",
