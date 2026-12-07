@@ -14,7 +14,7 @@ from .database import get_db
 from .models import Escalation, Issue, IssueStatusHistory, ResponseTarget, StaffUser
 from .schemas import (
     IssueCreate, ImageClassificationRequest, IssueRead, IssuePublicRead,
-    IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead, MeTooRequest, MeTooRead, CampusMapRead,
+    IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead, MeTooRequest, MeTooRead, FixFeedbackRequest, FixFeedbackRead, CampusMapRead,
     IssueAssignmentUpdate, IssueCategoryUpdate, IssueVisibilityUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
     StaffUserRead, StaffTokenRead, StaffSetupStatus,
     EscalationRead, ResponseTargetRead, ResponseTargetsUpdate,
@@ -140,7 +140,39 @@ def track_issue(tracking_code: str, db: Session = Depends(get_db)):
     return {"tracking_code":issue.tracking_code,"title":issue.title,"category":issue.category,"priority":issue.priority,"status":issue.status,"department":issue.department,"created_at":issue.created_at,"history":history,
             "assigned":issue.assigned_staff_id is not None,"me_too":issue.me_too,"expected_hours":expected_hours,"expected_basis":basis,
             # The reporter holds the tracking code, so they may see their own photo and the repair photo.
-            "photo":issue.image_data,"resolution_image":issue.resolution_image if issue.status in ("Resolved", "Closed") else None}
+            "photo":issue.image_data,"resolution_image":issue.resolution_image if issue.status in ("Resolved", "Closed") else None,
+            "fix_feedback":({k: v for k, v in issue.fix_feedback[-1].items() if k != "note"} if issue.fix_feedback else None)}
+
+
+@router.post("/track/{tracking_code}/feedback", response_model=FixFeedbackRead)
+def fix_feedback(tracking_code: str, payload: FixFeedbackRequest, db: Session = Depends(get_db)):
+    """The reporter answers "Is it really fixed?" once staff mark the report resolved.
+
+    The tracking code is the reporter's proof, as on the tracking page. "Yes" closes the report.
+    "Still broken" reopens it (In Progress, same team and assignee) and raises an alert for administrators.
+    Either way the answer is kept in the status history and in ai_analysis["fix_feedback"].
+    """
+    issue = db.scalar(select(Issue).where(Issue.tracking_code == tracking_code.strip().upper()))
+    if issue is None or issue.is_hidden:
+        raise HTTPException(status_code=404, detail="No report found for that tracking code.")
+    if issue.status != "Resolved":
+        raise HTTPException(status_code=409, detail="You can answer once staff mark the report as resolved.")
+    now = datetime.now(timezone.utc)
+    note = (payload.note or "").strip() or None
+    analysis = dict(issue.ai_analysis or {})
+    entry = {"result": "fixed" if payload.fixed else "broken", "at": now.isoformat()}
+    if note and not payload.fixed:
+        entry["note"] = note
+    analysis["fix_feedback"] = [*(analysis.get("fix_feedback") or []), entry][-20:]
+    issue.ai_analysis = analysis  # a new dict, so the JSON column is saved
+    new_status = "Closed" if payload.fixed else "In Progress"
+    db.add(IssueStatusHistory(issue_id=issue.id, old_status=issue.status, new_status=new_status, changed_by="reporter"))
+    issue.status = new_status
+    if not payload.fixed:
+        db.add(Escalation(issue_id=issue.id, kind="reopened", priority=issue.priority, target_minutes=0,
+                          reason="Reporter says it is still broken.", escalated_to="administrators"))
+    db.commit()
+    return {"status": issue.status, "fixed": payload.fixed}
 
 
 @router.get("/campus-map", response_model=CampusMapRead)

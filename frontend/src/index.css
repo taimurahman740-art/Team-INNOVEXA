@@ -1143,3 +1143,31 @@ html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto
   .theme-select{position:relative;width:36px;padding:0;justify-content:center}
   .theme-select select{position:absolute;inset:0;width:100%;opacity:0;padding:0}
 }
+
+/* "Is it really fixed?" on the tracking page */
+.fix-feedback{margin:16px 0;padding:16px 18px;border:1px solid var(--border);border-radius:var(--r-lg,14px);background:linear-gradient(135deg,rgba(34,197,94,.08),rgba(79,70,229,.06))}
+.fix-feedback h3{margin:0 0 4px;font-size:17px}
+.fix-feedback p{margin:0 0 12px;color:var(--text-2);font-size:14px}
+.fix-feedback-actions{display:flex;flex-wrap:wrap;gap:10px}
+.fix-feedback-actions .btn{flex:1 1 140px;justify-content:center}
+.fix-feedback-note{display:flex;flex-direction:column;gap:8px}
+.fix-feedback-note label{font-size:14px;font-weight:600}
+.fix-feedback-note .optional{font-weight:400;color:var(--text-2);font-size:12px;margin-left:4px}
+.btn-success{background:#16A34A;color:#fff}
+.btn-success:hover:not(:disabled){background:#15803D}
+.fix-feedback-done{display:flex;align-items:center;gap:8px;margin:14px 0;padding:10px 14px;border-radius:var(--r);background:rgba(34,197,94,.1);color:#15803D;font-weight:600;font-size:14px}
+.fix-feedback-done.reopened{background:rgba(234,88,12,.1);color:#C2410C}
+:where(html[data-theme="dark"]) .fix-feedback-done{color:#4ADE80}
+:where(html[data-theme="dark"]) .fix-feedback-done.reopened{color:#FB923C}
+/* Staff: a report the reporter reopened */
+.badge-reopened{background:rgba(234,88,12,.12);color:#C2410C;border-color:rgba(234,88,12,.3);height:22px;font-size:12px;align-self:flex-start}
+:where(html[data-theme="dark"]) .badge-reopened{color:#FB923C}
+.reopened-note{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:12px 14px;border:1px solid rgba(234,88,12,.35);border-radius:var(--r);background:rgba(234,88,12,.08);color:#C2410C}
+.reopened-note div{display:flex;flex-direction:column;gap:2px;color:var(--text)}
+.reopened-note span{font-size:13px;color:var(--text-2)}
+.reopened-note small{font-size:12px;color:var(--text-2)}
+.reopened-note q{font-size:14px;font-style:italic;margin-top:4px}
+:where(html[data-theme="dark"]) .reopened-note{color:#FB923C}
+.timing-row-3{grid-template-columns:repeat(3,1fr)}
+.panel-icon{color:var(--text-2)}
+@media (max-width:640px){.timing-row-3{grid-template-columns:1fr}}

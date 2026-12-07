@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
-import {Camera, Check, ClipboardCheck, Hammer, Inbox, Search, UserCheck, Users} from "lucide-react";
-import {getIssueTracking} from "./api.js";
+import {Camera, Check, ClipboardCheck, Hammer, Inbox, RotateCcw, Search, ThumbsDown, ThumbsUp, UserCheck, Users} from "lucide-react";
+import {getIssueTracking, sendFixFeedback} from "./api.js";
 import {CategoryTag, PriorityBadge, StatusBadge} from "./components.jsx";
 import {formatDate, formatDateTime, responseTimes} from "./ui.js";
 
@@ -21,7 +21,9 @@ function stage(r) {
 const firstTime = (history, statuses) => history.find(h => statuses.includes(h.new_status))?.changed_at;
 
 function headline(r, at) {
+  if (r.status === "Closed" && r.fix_feedback?.result === "fixed") return ["Fixed", "You confirmed the problem is fixed."];
   if (at === 3) return ["Fixed", "Staff marked this report as resolved."];
+  if (r.fix_feedback?.result === "broken") return ["Reopened", "You said it is still broken. The maintenance team has been told."];
   if (at === 2) return ["Being repaired", `${r.department || "The maintenance team"} is working on it.`];
   if (at === 1) return ["Assigned", `A member of ${r.department || "the maintenance team"} has this report.`];
   return ["Received", `Sent to ${r.department || "the maintenance team"}.`];
@@ -70,6 +72,47 @@ function BeforeAfter({r}) {
   );
 }
 
+// "Is it really fixed?": asked once staff mark the report resolved. Yes closes it; Still broken reopens it.
+function FixFeedback({r, onAnswered}) {
+  const [step, setStep] = useState("ask");   // ask | note | sending | done
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  if (r.status === "Closed" && r.fix_feedback?.result === "fixed") {
+    return <p className="fix-feedback-done"><ThumbsUp size={16} aria-hidden="true"/>Thank you for confirming. This report is closed.</p>;
+  }
+  if (r.status === "In Progress" && r.fix_feedback?.result === "broken") {
+    return <p className="fix-feedback-done reopened"><RotateCcw size={16} aria-hidden="true"/>Reopened. The team has been told it is still broken.</p>;
+  }
+  if (r.status !== "Resolved") return null;
+  async function answer(fixed) {
+    setStep("sending"); setError("");
+    try { await sendFixFeedback(r.tracking_code, fixed, fixed ? undefined : note.trim() || undefined); setStep("done"); onAnswered(); }
+    catch (err) { setError(err.message || "Could not send your answer. Try again."); setStep(fixed ? "ask" : "note"); }
+  }
+  return (
+    <section className="fix-feedback" aria-label="Is it really fixed?">
+      <h3>Is it really fixed?</h3>
+      <p>Staff marked this report as resolved. Please check and tell us.</p>
+      {step === "note" ? (
+        <div className="fix-feedback-note">
+          <label htmlFor="fix-note">What is still wrong? <span className="optional">optional</span></label>
+          <textarea id="fix-note" rows={2} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. The light still flickers at night"/>
+          <div className="fix-feedback-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setStep("ask")}>Cancel</button>
+            <button type="button" className="btn btn-danger" onClick={() => answer(false)}><RotateCcw size={16} aria-hidden="true"/>Reopen report</button>
+          </div>
+        </div>
+      ) : (
+        <div className="fix-feedback-actions">
+          <button type="button" className="btn btn-success" disabled={step === "sending"} onClick={() => answer(true)}><ThumbsUp size={16} aria-hidden="true"/>Yes, fixed</button>
+          <button type="button" className="btn btn-secondary" disabled={step === "sending"} onClick={() => setStep("note")}><ThumbsDown size={16} aria-hidden="true"/>Still broken</button>
+        </div>
+      )}
+      {error && <p className="inline-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export default function TrackIssue({initialCode = ""}) {
   const [code, setCode] = useState(initialCode);
   const [result, setResult] = useState(null);
@@ -113,6 +156,7 @@ export default function TrackIssue({initialCode = ""}) {
           <StatusBadge status={result.status}/>
         </div>
         <Progress r={result}/>
+        <FixFeedback r={result} onAnswered={() => getIssueTracking(result.tracking_code).then(setResult).catch(() => {})}/>
         {eta && <div className={`eta ${eta.late ? "eta-late" : ""}`}>
           <strong>{eta.late ? "Taking longer than usual" : `Usually fixed in about ${eta.hours} h`}</strong>
           <span>{eta.late ? `Similar reports were usually fixed in about ${eta.hours} h. Staff can see it is still open.` : `Expected around ${formatDateTime(eta.due)}`}</span>

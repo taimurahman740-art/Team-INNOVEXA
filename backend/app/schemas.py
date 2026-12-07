@@ -82,6 +82,17 @@ class MeTooRead(BaseModel):
     count: int
     joined: bool
     priority: str
+
+
+class FixFeedbackRequest(BaseModel):
+    """The reporter answers "Is it really fixed?" on their tracking page, after staff mark it resolved."""
+    fixed: bool
+    note: str | None = Field(default=None, max_length=300)
+
+
+class FixFeedbackRead(BaseModel):
+    status: str
+    fixed: bool
 class IssueCategoryUpdate(BaseModel):
     """Staff correct a report's category; the department follows from it."""
     category: Category
@@ -230,6 +241,8 @@ class IssueTrackingRead(BaseModel):
     expected_basis: str | None = None
     photo: str | None = None
     resolution_image: str | None = None
+    # The reporter's latest answer to "Is it really fixed?": {"result": "fixed"|"broken", "at": ...}. No note here.
+    fix_feedback: dict | None = None
 
 
 class CampusBuildingRead(BaseModel):
