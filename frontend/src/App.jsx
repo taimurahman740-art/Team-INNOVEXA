@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Activity, AlertTriangle, BellRing, Languages, Monitor, Moon, Sun, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
+import {Activity, AlertTriangle, BellRing, RotateCcw, Languages, Monitor, Moon, Sun, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
 import {API_BASE, getIssueTracking, getIssues, patchStatus, patchStatusWithPhoto} from "./api.js";
 import CampusMap from "./CampusMap.jsx";
 import MeTooButton from "./MeToo.jsx";
@@ -42,6 +42,7 @@ const VIEWS = {
  "admin-team": ["Staff management", "Create accounts and manage access.", "team"],
  account: ["Account", "Your staff account.", "account"],
 };
+const NOTIFIED_KEY = "innovexa-staff-notified";
 const SECTION_VIEW = {dashboard: "staff-dashboard", assigned: "staff-assigned", tasks: "staff-tasks", overview: "admin-overview", reports: "admin-reports", analytics: "admin-analytics", recurring: "admin-recurring", escalations: "admin-escalations", team: "admin-team", account: "account"};
 const FILTERS = [["all", "All"], ["open", "Open"], ["resolved", "Resolved"]];
 
@@ -168,7 +169,20 @@ export default function App() {
  const recent=[...issues].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,5);
  const unread=unreadUpdates(mine);
  // Signed-in staff see open escalation alerts under the bell; students see updates on their reports.
- const staffAlerts=staffUser?(session.escalations||[]).filter(e=>!e.acknowledged_at):[];
+ // A "Still broken" alert leaves the bell once the report is resolved again.
+ const staffAlerts=staffUser?(session.escalations||[]).filter(e=>!e.acknowledged_at&&!(e.kind==="reopened"&&!["Submitted","In Progress"].includes(e.issue_status))):[];
+ // Check for new alerts every 30 s while staff are signed in, and when the app comes back to the screen.
+ const pollRef=useRef(null);pollRef.current=session.pollAlerts;
+ useEffect(()=>{if(!staffUser)return undefined;const poll=()=>pollRef.current?.();const t=setInterval(poll,30000);const onShow=()=>{if(document.visibilityState==="visible")poll();};document.addEventListener("visibilitychange",onShow);return()=>{clearInterval(t);document.removeEventListener("visibilitychange",onShow);};},[staffUser]);
+ // Phone or browser notification, once per alert, when a reporter says a task is not fixed.
+ useEffect(()=>{
+  if(!staffUser)return;
+  let told=[];try{told=JSON.parse(localStorage.getItem(NOTIFIED_KEY)||"[]");}catch{/* storage unavailable */}
+  const fresh=staffAlerts.filter(e=>e.kind==="reopened"&&!told.includes(e.id));
+  if(!fresh.length)return;
+  fresh.slice(0,3).forEach(e=>notify("A task is not fixed. The reporter says it is still broken.",`reopened-${e.id}`,`#${e.issue_id} ${e.issue_title}`));
+  try{localStorage.setItem(NOTIFIED_KEY,JSON.stringify([...told,...fresh.map(e=>e.id)].slice(-200)));}catch{/* storage unavailable */}
+ },[staffUser,staffAlerts.map(e=>e.id).join(",")]);
  const bellCount=staffUser?staffAlerts.length:unread.length;
 
  function saved(item){
@@ -247,9 +261,10 @@ export default function App() {
       {bellOpen&&<div className="popover" role="dialog" aria-label="Notifications">
        {staffUser?<>
         <div className="popover-head"><strong>Escalation alerts</strong></div>
-        {staffAlerts.length?<ul className="alert-list compact">{staffAlerts.slice(0,5).map(e=><li key={e.id}><Siren size={16} aria-hidden="true"/><div><strong>#{e.issue_id} {e.issue_title}</strong><span>{e.reason}</span></div></li>)}</ul>
+        {notifySupported()&&notifyPerm==="default"&&<div className="notify-card compact"><BellRing size={16} aria-hidden="true"/><div><strong>Get a notification when a task comes back not fixed</strong></div><button className="btn btn-primary btn-sm" onClick={turnOnNotify}>Turn on</button></div>}
+        {staffAlerts.length?<ul className="alert-list compact">{staffAlerts.slice(0,5).map(e=><li key={e.id} className={e.kind==="reopened"?"alert-reopened":""}>{e.kind==="reopened"?<RotateCcw size={16} aria-hidden="true"/>:<Siren size={16} aria-hidden="true"/>}<div><strong>#{e.issue_id} {e.issue_title}</strong>{e.kind==="reopened"&&<em className="alert-kind">Not fixed</em>}<span>{e.reason}</span></div></li>)}</ul>
         :<p className="muted popover-empty">No open escalation alerts.</p>}
-        <button className="btn btn-secondary btn-sm btn-block" onClick={()=>{setBellOpen(false);go(isAdmin?"admin-escalations":"staff-dashboard");}}>{isAdmin?"Open escalations":"Open dashboard"}</button>
+        <button className="btn btn-secondary btn-sm btn-block" onClick={()=>{setBellOpen(false);go(isAdmin?"admin-escalations":staffAlerts.some(e=>e.kind==="reopened")?"staff-tasks":"staff-dashboard");}}>{isAdmin?"Open escalations":staffAlerts.some(e=>e.kind==="reopened")?"Open tasks":"Open dashboard"}</button>
        </>:<>
         <div className="popover-head"><strong>Notifications</strong>{unread.length>0&&<button className="btn btn-ghost btn-sm" onClick={markRead}>Mark all as read</button>}</div>
         <Notifications compact reports={mine} onTrack={track}/>

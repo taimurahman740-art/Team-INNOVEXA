@@ -1171,3 +1171,10 @@ html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto
 .timing-row-3{grid-template-columns:repeat(3,1fr)}
 .panel-icon{color:var(--text-2)}
 @media (max-width:640px){.timing-row-3{grid-template-columns:1fr}}
+
+/* Bell: a task a reporter says is not fixed */
+.alert-list li.alert-reopened > svg{color:#EA580C}
+.alert-kind{display:inline-block;align-self:flex-start;margin:2px 0;padding:1px 8px;border-radius:999px;background:rgba(234,88,12,.12);color:#C2410C;font-style:normal;font-size:11px;font-weight:700}
+:where(html[data-theme="dark"]) .alert-kind{color:#FB923C}
+.notify-card.compact{padding:10px 12px;margin:0 0 10px;gap:10px;align-items:center}
+.notify-card.compact strong{font-size:13px}
