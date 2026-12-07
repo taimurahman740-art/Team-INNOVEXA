@@ -13,7 +13,7 @@ export default defineConfig({
         short_name: "INNOVEXA",
         description: "Smart Campus Facility and Issue Management System",
         theme_color: "#14243A",
-        background_color: "#ffffff",
+        background_color: "#0B1020",
         display: "standalone",
         orientation: "portrait",
         start_url: "/",

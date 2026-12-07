@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -23,15 +23,39 @@
     <title>INNOVEXA | Smart Campus</title>
   </head>
   <body>
-    <div id="root">
-  <div id="app-loading" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#F5F7FB;font-family:'Pretendard Variable',Pretendard,system-ui,sans-serif;color:#14243A;">
-    <img src="/pwa-192x192.png" alt="INNOVEXA" width="100" height="100" style="object-fit:contain;margin-bottom:20px;" />
-    <h2 style="margin:0;font-size:25px;font-weight:700;">INNOVEXA</h2>
-    <p style="margin-top:9px;font-size:13px;color:#64748b;">Smart Campus Facility and Issue Management System</p>
-    <div style="width:34px;height:34px;border:3px solid #E2E8F0;border-top-color:#2563EB;border-radius:50%;animation:innovexa-spin .8s linear infinite;margin-top:20px;"></div>
-    <style>@keyframes innovexa-spin{to{transform:rotate(360deg)}}</style>
-  </div>
-</div>
+    <div id="root"></div>
+    <!-- Opening screen (always dark): the logo pulses for about 2.5 seconds, then main.jsx fades it out.
+         It is plain HTML so it shows at once, before the app's code has loaded. -->
+    <div id="splash" role="status" aria-label="INNOVEXA is opening">
+      <div class="splash-logo">
+        <span class="splash-ring"></span>
+        <img src="/pwa-512x512.png" alt="" width="150" height="150" />
+      </div>
+      <div class="splash-tag">Smart Campus</div>
+      <div class="splash-bar"><span></span></div>
+    </div>
+    <style>
+      #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+        background:radial-gradient(circle at 50% 40%,#1B2450 0,#0B1020 60%);color:#EEF1FA;
+        font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif;transition:opacity .45s ease,visibility .45s}
+      #splash.splash-done{opacity:0;visibility:hidden}
+      .splash-logo{position:relative;width:150px;height:150px;margin-bottom:16px}
+      .splash-logo img{position:relative;width:100%;height:100%;border-radius:50%;animation:splash-blink 1.2s ease-in-out infinite}
+      .splash-ring{position:absolute;inset:-10px;border-radius:50%;border:3px solid #818CF8;opacity:0;animation:splash-ring 1.2s ease-out infinite}
+      .splash-tag{font-size:16px;font-weight:600;letter-spacing:.02em;opacity:.75;animation:splash-up .6s ease-out both .3s}
+      .splash-bar{width:120px;height:4px;margin-top:22px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+      .splash-bar span{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#2563EB,#7C3AED);animation:splash-fill 2.4s ease-in-out forwards}
+      @keyframes splash-blink{0%,100%{transform:scale(1);opacity:1;filter:drop-shadow(0 0 0 rgba(79,70,229,0))}50%{transform:scale(1.07);opacity:.82;filter:drop-shadow(0 0 22px rgba(129,140,248,.75))}}
+      @keyframes splash-ring{0%{transform:scale(.9);opacity:.7}100%{transform:scale(1.35);opacity:0}}
+      @keyframes splash-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+      @keyframes splash-fill{to{width:100%}}
+      @media (prefers-reduced-motion:reduce){.splash-logo img,.splash-ring,.splash-tag{animation:none}.splash-ring{display:none}.splash-bar span{animation-duration:2.4s}}
+    </style>
+    <script>
+      // Show the opening screen once per visit (not on every reload in the same tab).
+      try { if (sessionStorage.getItem("innovexa-splash")) document.getElementById("splash").remove(); } catch (e) {}
+      window.__splashStart = Date.now();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
