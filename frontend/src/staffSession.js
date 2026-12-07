@@ -25,6 +25,7 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
   const [hiddenIssues, setHiddenIssues] = useState([]);
   const [timings, setTimings] = useState(null);
   const [targets, setTargets] = useState([]), [escalations, setEscalations] = useState([]);
+  const knownAlerts = useRef(new Set());
   const [priorityModel, setPriorityModel] = useState(null);
   const [history, setHistory] = useState({});
   const [error, setError] = useState("");
@@ -85,6 +86,19 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
     loadPriorityModel(accessToken);
     Promise.resolve().then(() => getResponseTargets(accessToken)).then(r => setTargets(Array.isArray(r) ? r : [])).catch(() => setTargets([]));
     Promise.resolve().then(() => getEscalations(accessToken)).then(r => setEscalations(Array.isArray(r) ? r : [])).catch(() => setEscalations([]));
+  }
+  // Called every 30 s while signed in: new alerts reach the bell without pressing Refresh.
+  // When a reporter reopens a report ("Still broken"), the task list is reloaded too, so the badge shows.
+  async function pollAlerts() {
+    if (!token) return;
+    try {
+      const list = await getEscalations(token);
+      if (!Array.isArray(list)) return;
+      const fresh = list.some(e => e.kind === "reopened" && !knownAlerts.current.has(e.id));
+      knownAlerts.current = new Set(list.map(e => e.id));
+      setEscalations(list);
+      if (fresh) setStaffIssues(await getStaffIssues(token));
+    } catch { /* offline or waking up: the next check tries again */ }
   }
   async function acknowledge(id) {
     try {
@@ -234,6 +248,6 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
   return {
     setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, hiddenIssues, setHiddenOf, rerouteOf, retrainModel,
     error, setError, success, setSuccess, busy,
-    signIn, signOut, refresh, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, resetPassword, updateOwnPassword,
+    signIn, signOut, refresh, pollAlerts, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, resetPassword, updateOwnPassword,
   };
 }
