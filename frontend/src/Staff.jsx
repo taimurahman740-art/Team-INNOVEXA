@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from "react";
-import {AlertTriangle, Camera, ChevronRight, Copy, Clock3, Image as ImageIcon, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, LogOut, MapPin, RefreshCw, Search, ShieldCheck, Siren, UserPlus, Users, X} from "lucide-react";
+import {AlertTriangle, Camera, RotateCcw, ChevronRight, Copy, Clock3, Image as ImageIcon, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, LogOut, MapPin, RefreshCw, Search, ShieldCheck, Siren, UserPlus, Users, X} from "lucide-react";
 import AdminInsights from "./AdminInsights.jsx";
 import {prepareImage} from "./imageResize.js";
 import {useStaffSession} from "./staffSession.js";
@@ -113,6 +113,9 @@ function HiddenReports({s}) {
 }
 
 /** An unreviewed possible duplicate (feature 7). */
+// The reporter answered "Still broken" after the last resolve: shown to staff until it is resolved again.
+const lastFeedback = issue => (issue.ai_analysis?.fix_feedback || []).at(-1);
+const reopened = issue => isOpen(issue) && lastFeedback(issue)?.result === "broken";
 const possibleDuplicate = issue => (issue.ai_analysis?.duplicates?.matches?.length || 0) > 0 && !issue.ai_analysis.duplicates.review;
 
 /** Similar open reports found when this report was submitted, with the staff review. */
@@ -193,6 +196,10 @@ function TaskDrawer({issue, s, onClose, onResolve}) {
       </header>
       <div className="drawer-body">
         <div className="detail-badges"><StatusBadge status={displayStatus(issue)}/><PriorityBadge priority={issue.priority}/><SeverityBadge severity={severityOf(issue.risk_level)}/></div>
+        {reopened(issue) && <div className="reopened-note" role="note">
+          <RotateCcw size={16} aria-hidden="true"/>
+          <div><strong>Reopened by the reporter</strong><span>They say it is still broken.</span><small>{timeAgo(lastFeedback(issue).at)}</small>{lastFeedback(issue).note && <q>{lastFeedback(issue).note}</q>}</div>
+        </div>}
         {issue.image_data ? <img className="drawer-photo" src={issue.image_data} alt="Report attachment"/> : <div className="no-photo"><ImageIcon size={18} aria-hidden="true"/>No photo attached</div>}
         <dl className="detail-grid">
           <div><dt>Location</dt><dd>{issue.location}</dd></div>
@@ -276,7 +283,7 @@ function TaskList({s, scope, title, sub}) {
       <thead><tr><th scope="col">ID</th><th scope="col">Issue</th><th scope="col">Priority</th><th scope="col">Severity</th><th scope="col">Department</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead>
       <tbody>{tasks.map(i => <tr key={i.id} className={`edge-${(i.priority || "medium").toLowerCase()}`}>
         <td data-label="ID" className="cell-id">#{i.id}</td>
-        <td data-label="Issue"><div className="cell-title"><h3>{i.title}</h3>{possibleDuplicate(i) && <span className="badge badge-duplicate"><Copy size={12} aria-hidden="true"/>Possible duplicate</span>}<span className="cell-sub"><MapPin size={13} aria-hidden="true"/>{i.location}</span><CategoryTag category={i.category}/></div></td>
+        <td data-label="Issue"><div className="cell-title"><h3>{i.title}</h3>{possibleDuplicate(i) && <span className="badge badge-duplicate"><Copy size={12} aria-hidden="true"/>Possible duplicate</span>}{reopened(i) && <span className="badge badge-reopened"><RotateCcw size={12} aria-hidden="true"/>Reopened</span>}<span className="cell-sub"><MapPin size={13} aria-hidden="true"/>{i.location}</span><CategoryTag category={i.category}/></div></td>
         <td data-label="Priority"><PriorityBadge priority={i.priority}/></td>
         <td data-label="Severity"><SeverityBadge severity={severityOf(i.risk_level)}/></td>
         <td data-label="Department">{i.department}</td>

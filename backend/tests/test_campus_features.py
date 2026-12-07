@@ -109,3 +109,48 @@ class CampusFeatureApiTests(unittest.TestCase):
         after = self.client.get("/issues/track/" + issue["tracking_code"]).json()
         self.assertEqual(after["resolution_image"], PNG); self.assertIsNone(after["expected_hours"])
         self.assertEqual(self.client.post(f"/issues/{issue['id']}/me-too", json={"device_id": "device-aaaaaaaa"}).status_code, 409)
+
+
+class FixFeedbackApiTests(CampusFeatureApiTests):
+    """"Is it really fixed?": the reporter closes or reopens a resolved report with their tracking code."""
+
+    def resolved(self):
+        token = self.admin_token(); issue = self.report()
+        r = self.client.patch(f"/issues/{issue['id']}/status", headers={"Authorization": "Bearer " + token}, json={"status": "Resolved"})
+        self.assertEqual(r.status_code, 200, r.text)
+        return token, issue
+
+    def test_only_resolved_reports_take_an_answer(self):
+        issue = self.report()
+        r = self.client.post(f"/issues/track/{issue['tracking_code']}/feedback", json={"fixed": True})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(self.client.post("/issues/track/INX-NOPE/feedback", json={"fixed": True}).status_code, 404)
+
+    def test_yes_fixed_closes_the_report(self):
+        token, issue = self.resolved()
+        r = self.client.post(f"/issues/track/{issue['tracking_code'].lower()}/feedback", json={"fixed": True})
+        self.assertEqual(r.json(), {"status": "Closed", "fixed": True})
+        tracked = self.client.get("/issues/track/" + issue["tracking_code"]).json()
+        self.assertEqual(tracked["status"], "Closed"); self.assertEqual(tracked["fix_feedback"]["result"], "fixed")
+        self.assertEqual(tracked["history"][-1]["new_status"], "Closed")
+        # answered once: a closed report takes no second answer
+        self.assertEqual(self.client.post(f"/issues/track/{issue['tracking_code']}/feedback", json={"fixed": False}).status_code, 409)
+        self.assertEqual(self.client.get("/issues/escalations", headers={"Authorization": "Bearer " + token}).json(), [])
+
+    def test_still_broken_reopens_and_alerts_administrators(self):
+        token, issue = self.resolved()
+        r = self.client.post(f"/issues/track/{issue['tracking_code']}/feedback", json={"fixed": False, "note": "  Still flickering at night  "})
+        self.assertEqual(r.json(), {"status": "In Progress", "fixed": False})
+        staff = self.client.get(f"/issues/{issue['id']}/history", headers={"Authorization": "Bearer " + token}).json()
+        self.assertEqual((staff[-1]["old_status"], staff[-1]["new_status"], staff[-1]["changed_by"]), ("Resolved", "In Progress", "reporter"))
+        full = [i for i in self.client.get("/issues/staff", headers={"Authorization": "Bearer " + token}).json() if i["id"] == issue["id"]][0]
+        self.assertEqual(full["ai_analysis"]["fix_feedback"][-1]["note"], "Still flickering at night")
+        tracked = self.client.get("/issues/track/" + issue["tracking_code"]).json()
+        self.assertEqual(tracked["fix_feedback"]["result"], "broken"); self.assertNotIn("note", tracked["fix_feedback"])
+        alerts = self.client.get("/issues/escalations", headers={"Authorization": "Bearer " + token}).json()
+        self.assertEqual([(a["kind"], a["reason"]) for a in alerts], [("reopened", "Reporter says it is still broken.")])
+        # staff fix it again; the reporter can answer again
+        self.client.patch(f"/issues/{issue['id']}/status", headers={"Authorization": "Bearer " + token}, json={"status": "Resolved"})
+        again = self.client.post(f"/issues/track/{issue['tracking_code']}/feedback", json={"fixed": True}).json()
+        self.assertEqual(again["status"], "Closed")
+        self.assertEqual(self.client.post(f"/issues/track/{issue['tracking_code']}/feedback", json={"fixed": False, "note": "x" * 301}).status_code, 422)

@@ -55,6 +55,11 @@ class Issue(Base):
         """How many other people said they see the same problem (kept in ai_analysis, no extra column)."""
         return int(((self.ai_analysis or {}).get("me_too") or {}).get("count", 0))
 
+    @property
+    def fix_feedback(self) -> list[dict]:
+        """Reporter answers to "Is it really fixed?", oldest first (kept in ai_analysis, no extra column)."""
+        return list((self.ai_analysis or {}).get("fix_feedback") or [])
+
 
 class IssueStatusHistory(Base):
     __tablename__ = "issue_status_history"

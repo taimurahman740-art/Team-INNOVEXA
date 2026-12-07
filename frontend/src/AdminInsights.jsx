@@ -1,5 +1,5 @@
 import {useMemo, useState} from "react";
-import {AlertTriangle, ChevronRight, RefreshCw, Repeat, ShieldCheck, Siren} from "lucide-react";
+import {AlertTriangle, ChevronRight, RefreshCw, Repeat, ShieldCheck, Siren, ThumbsUp} from "lucide-react";
 import {BarList, ColumnChart, EmptyState, Metric, PendingNotice, PriorityBadge, StatusBadge} from "./components.jsx";
 import {CATEGORIES, DEPARTMENTS, buildingOf, categoryName, displayStatus, formatDateTime, formatDuration, isOpen, overdueOf, targetMap, timeAgo, weeklyCounts} from "./ui.js";
 
@@ -54,6 +54,27 @@ function useStats(issues) {
       trend,
     };
   }, [issues]);
+}
+
+// "Is it really fixed?" answers from reporters. First answer per report decides "fixed first time".
+function feedbackStats(issues) {
+  const answered = issues.map(i => i.ai_analysis?.fix_feedback || []).filter(f => f.length);
+  const first = answered.filter(f => f[0].result === "fixed").length;
+  const reopenedTimes = answered.reduce((n, f) => n + f.filter(x => x.result === "broken").length, 0);
+  return {answered: answered.length, first, reopenedTimes, rate: answered.length ? Math.round(first / answered.length * 100) : null};
+}
+
+function FeedbackPanel({issues}) {
+  const f = feedbackStats(issues);
+  return <section className="panel">
+    <div className="panel-head"><div><h2>Reporter feedback</h2><p>After a report is resolved, the reporter is asked: Is it really fixed?</p></div><ThumbsUp size={18} aria-hidden="true" className="panel-icon"/></div>
+    {f.answered === 0 ? <p className="chart-empty">No answers yet. They appear once reporters confirm or reopen resolved reports.</p>
+    : <div className="timing-row timing-row-3">
+      <div><span>Fixed first time</span><b>{f.rate}%</b><small>{`${f.first} / ${f.answered}`}</small></div>
+      <div><span>Answered reports</span><b>{f.answered}</b><small>Reporters who replied</small></div>
+      <div><span>Reopened</span><b>{f.reopenedTimes}</b><small>Times a reporter said it was still broken</small></div>
+    </div>}
+  </section>;
 }
 
 function Overview({issues, d, timings, s, onOpen}) {
@@ -126,6 +147,7 @@ function Analytics({issues, d, timings, s}) {
         </>}
       </section>
     </div>
+    <FeedbackPanel issues={issues}/>
     <section className="panel">
       <div className="panel-head"><div><h2>Department workload</h2><p>Open reports per department.</p></div></div>
       {d.workload.length === 0 ? <EmptyState icon={ShieldCheck} title="No open work"/> :

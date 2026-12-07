@@ -51,6 +51,7 @@ export const getIssues = () => request("/issues");
 export const postIssue = (issue) => request("/issues", {method:"POST",body:JSON.stringify(issue)});
 export const classifyImage = (image_data) => request("/issues/image-classification", {method:"POST",body:JSON.stringify({image_data})});
 export const getIssueTracking = (code) => request(`/issues/track/${encodeURIComponent(code)}`);
+export const sendFixFeedback = (code, fixed, note) => request(`/issues/track/${encodeURIComponent(code)}/feedback`, {method:"POST", body:JSON.stringify({fixed, ...(note ? {note} : {})})});
 export const getStaffSetupStatus = () => request("/issues/staff/setup-status");
 export const bootstrapStaffAdmin = (account) => request("/issues/staff/bootstrap",{method:"POST",body:JSON.stringify(account)});
 export const loginStaff = (email,password) => request("/issues/staff/login",{method:"POST",body:JSON.stringify({email,password})});
