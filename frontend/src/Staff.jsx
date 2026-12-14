@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from "react";
-import {AlertTriangle, Camera, RotateCcw, ChevronRight, Copy, Clock3, Image as ImageIcon, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, LogOut, MapPin, RefreshCw, Search, ShieldCheck, Siren, UserPlus, Users, X} from "lucide-react";
+import {AlertTriangle, Camera, RotateCcw, Trash2, ChevronRight, Copy, Clock3, Image as ImageIcon, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, LogOut, MapPin, RefreshCw, Search, ShieldCheck, Siren, UserPlus, Users, X} from "lucide-react";
 import AdminInsights from "./AdminInsights.jsx";
 import {prepareImage} from "./imageResize.js";
 import {useStaffSession} from "./staffSession.js";
@@ -352,6 +352,7 @@ function StaffDashboard({s, onOpen}) {
 
 function Team({s}) {
   const [form, setForm] = useState(emptyStaff), [confirm, setConfirm] = useState(null), [reset, setReset] = useState(null), [newPassword, setNewPassword] = useState("");
+  const [remove, setRemove] = useState(null);
   return <div className="grid-2 grid-team">
     <section className="panel">
       <div className="panel-head"><div><h2><UserPlus size={18} aria-hidden="true"/> Create staff account</h2><p>The new member signs in with this temporary password.</p></div></div>
@@ -378,12 +379,19 @@ function Team({s}) {
           <td data-label="Actions"><div className="row-actions">
             <button className="btn btn-secondary btn-sm" onClick={() => (m.is_active ? setConfirm(m) : s.updateAccountActive(m))} disabled={m.id === s.user.id}>{m.is_active ? "Deactivate" : "Activate"}</button>
             <button className="btn btn-ghost btn-sm" onClick={() => { setNewPassword(""); setReset(m); }}>Reset password</button>
+            <button className="btn btn-ghost btn-sm btn-delete" onClick={() => setRemove(m)} disabled={m.id === s.user.id} aria-label={`Delete ${m.full_name}`}><Trash2 size={14} aria-hidden="true"/>Delete</button>
           </div></td>
         </tr>)}</tbody>
       </table></div>}
     </section>
     {confirm && <ConfirmDialog title={`Deactivate ${confirm.full_name}?`} confirmLabel="Deactivate" tone="danger" onCancel={() => setConfirm(null)} onConfirm={() => s.updateAccountActive(confirm).then(() => setConfirm(null))}>
       <p className="muted">They can no longer sign in. Their past status updates are kept. You can activate the account again later.</p>
+    </ConfirmDialog>}
+    {remove && <ConfirmDialog title="Delete this account?" confirmLabel="Delete account" tone="danger" busy={s.busy} onCancel={() => setRemove(null)} onConfirm={() => s.deleteAccount(remove).then(() => setRemove(null))}>
+      <p className="delete-who" translate="no"><strong>{remove.full_name}</strong><span>{remove.email}, {remove.department}</span></p>
+      <p><strong>This cannot be undone.</strong></p>
+      <p className="muted">They can no longer sign in, and reports assigned to them become unassigned. Their past updates stay in the report history.</p>
+      {remove.is_active && <p className="muted">To keep the account for later, use Deactivate instead.</p>}
     </ConfirmDialog>}
     {reset && <ConfirmDialog title={`Reset password for ${reset.full_name}`} confirmLabel="Reset password" onCancel={() => setReset(null)} onConfirm={() => s.resetPassword(reset, newPassword).then(ok => ok && setReset(null))}>
       <label className="field">New password (at least 12 characters)<input type="password" minLength="12" value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password"/></label>

@@ -88,3 +88,38 @@ def test_staff_cannot_manage_accounts(client_and_users):
     client, admin, staff, db = client_and_users
     response = client.patch(f"/issues/staff/users/{staff.id}/active", headers=auth(create_access_token(staff)), json={"is_active": False})
     assert response.status_code == 403
+
+
+def test_admin_can_delete_staff_account(client_and_users):
+    from app.models import Issue, IssueStatusHistory
+    client, admin, staff, db = client_and_users
+    issue = Issue(title="Leaking pipe", description="Water leak", category="Plumbing", department="Facilities Maintenance",
+                  location="ICT Building 1", priority="Medium", status="In Progress", tracking_code="INX-DELTEST0001", assigned_staff_id=staff.id)
+    db.add(issue); db.commit(); db.refresh(issue)
+    db.add(IssueStatusHistory(issue_id=issue.id, old_status="Submitted", new_status="In Progress", changed_by=staff.email)); db.commit()
+    staff_token = create_access_token(staff)
+    response = client.delete(f"/issues/staff/users/{staff.id}", headers=auth(create_access_token(admin)))
+    assert response.status_code == 200
+    assert response.json() == {"id": staff.id, "deleted": True, "unassigned_reports": 1}
+    db.expire_all()
+    assert db.get(StaffUser, staff.id) is None
+    assert db.get(Issue, issue.id).assigned_staff_id is None
+    # their past update stays in the report's history
+    assert db.query(IssueStatusHistory).filter_by(issue_id=issue.id).one().changed_by == "staff@example.com"
+    # their sign-in stops at once, and the account is gone from the directory
+    assert client.get("/issues/staff/me", headers=auth(staff_token)).status_code == 401
+    emails = [u["email"] for u in client.get("/issues/staff/users", headers=auth(create_access_token(admin))).json()]
+    assert "staff@example.com" not in emails
+    assert client.delete(f"/issues/staff/users/{staff.id}", headers=auth(create_access_token(admin))).status_code == 404
+
+
+def test_delete_safety_rules(client_and_users):
+    client, admin, staff, db = client_and_users
+    # not your own account, and not the last active administrator
+    assert client.delete(f"/issues/staff/users/{admin.id}", headers=auth(create_access_token(admin))).status_code == 422
+    # staff cannot delete accounts
+    assert client.delete(f"/issues/staff/users/{admin.id}", headers=auth(create_access_token(staff))).status_code == 403
+    second = StaffUser(email="admin2@example.com", full_name="Admin Two", password_hash=hash_password("AdminPassword456"), department="Campus Administration", role="admin", is_active=True)
+    db.add(second); db.commit(); db.refresh(second)
+    # with two active administrators, one may delete the other
+    assert client.delete(f"/issues/staff/users/{second.id}", headers=auth(create_access_token(admin))).status_code == 200
