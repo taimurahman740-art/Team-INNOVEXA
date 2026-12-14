@@ -22,6 +22,17 @@ describe("student issue interface", () => {
   expect(within(screen.getByRole("table")).queryByText("Broken classroom light")).not.toBeInTheDocument();
   expect(within(screen.getByRole("table")).getByText("Leaking tap")).toBeInTheDocument();
  });
+ it("shows the newest 5 reports first, then more on See more", async () => {
+  const many=Array.from({length:12},(_,k)=>({...records[0],id:100+k,title:`Report number ${k+1}`,created_at:`2026-01-${String(k+1).padStart(2,"0")}T00:00:00Z`}));
+  api.getIssues.mockResolvedValue(many);
+  const user=userEvent.setup(); render(<App/>);
+  const table=await screen.findByRole("table");
+  expect(within(table).getAllByRole("row")).toHaveLength(1+5);
+  await user.click(screen.getByRole("button",{name:"See more"}));
+  expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(1+12);
+  await user.click(screen.getByRole("button",{name:"Show less"}));
+  expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(1+5);
+ });
  it("submits a valid report and displays the saved record", async () => {
   api.getIssues.mockResolvedValue([]);
   api.postIssue.mockResolvedValue({...records[0],id:3,title:"Broken projector"});
