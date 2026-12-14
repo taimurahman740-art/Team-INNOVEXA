@@ -55,6 +55,19 @@ def root():
 
 @app.get("/health")
 def health():
+    """Is the server up? Answers without touching the database.
+
+    Uptime monitors and Render's own health check call this often. A database query here
+    kept the free Neon database awake around the clock and used up its monthly compute
+    hours, which then took the database (and the app) offline. Use /health/db to check the
+    database connection itself.
+    """
+    return {"status": "ok"}
+
+
+@app.get("/health/db")
+def health_db():
+    """Can the server reach the database? Runs one small query (wakes Neon if it is asleep)."""
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))

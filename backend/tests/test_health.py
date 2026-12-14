@@ -16,16 +16,24 @@ class HealthEndpointTests(unittest.TestCase):
     def tearDown(self):
         self.client.close()
 
-    def test_health_confirms_database_connection(self):
-        with patch.object(main.engine, "connect") as connect:
+    def test_health_answers_without_touching_the_database(self):
+        # Monitors call /health every few minutes; it must not keep the database awake.
+        with patch.object(main.engine, "connect", side_effect=AssertionError("database touched")) as connect:
             response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+        connect.assert_not_called()
+
+    def test_health_db_confirms_database_connection(self):
+        with patch.object(main.engine, "connect") as connect:
+            response = self.client.get("/health/db")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok", "database": "connected"})
         connect.assert_called_once_with()
 
-    def test_health_returns_503_when_database_is_unavailable(self):
+    def test_health_db_returns_503_when_database_is_unavailable(self):
         with patch.object(main.engine, "connect", side_effect=SQLAlchemyError("database offline")):
-            response = self.client.get("/health")
+            response = self.client.get("/health/db")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["detail"], "Database unavailable")
 
