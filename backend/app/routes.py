@@ -6,7 +6,7 @@ import hmac
 import os
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func
+from sqlalchemy import delete, select, func
 from sqlalchemy.orm import Session
 
 from .auth import TOKEN_LIFETIME_SECONDS, create_access_token, get_current_staff, hash_password, require_admin, verify_password
@@ -253,6 +253,24 @@ def set_issue_visibility(issue_id: int, payload: IssueVisibilityUpdate, admin: S
     db.commit()
     db.refresh(issue)
     return issue
+
+
+@router.delete("/{issue_id}")
+def delete_issue(issue_id: int, admin: StaffUser = Depends(require_admin), db: Session = Depends(get_db)):
+    """Permanently delete a report, its photos, status history and escalation alerts (administrators only).
+
+    Frees database space; photos are most of it. It cannot be undone, so hiding stays the
+    reversible choice for test or spam reports. The reporter's tracking code stops working.
+    """
+    issue = db.get(Issue, issue_id)
+    if issue is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    freed = len(issue.image_data or "") + len(issue.resolution_image or "")
+    db.execute(delete(Escalation).where(Escalation.issue_id == issue_id))
+    db.execute(delete(IssueStatusHistory).where(IssueStatusHistory.issue_id == issue_id))
+    db.delete(issue)
+    db.commit()
+    return {"id": issue_id, "deleted": True, "photo_bytes_freed": freed}
 
 
 @router.get("/resolved", response_model=list[IssueRead])
