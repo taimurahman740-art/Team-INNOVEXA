@@ -154,3 +154,37 @@ class FixFeedbackApiTests(CampusFeatureApiTests):
         again = self.client.post(f"/issues/track/{issue['tracking_code']}/feedback", json={"fixed": True}).json()
         self.assertEqual(again["status"], "Closed")
         self.assertEqual(self.client.post(f"/issues/track/{issue['tracking_code']}/feedback", json={"fixed": False, "note": "x" * 301}).status_code, 422)
+
+
+class DeleteReportApiTests(CampusFeatureApiTests):
+    """Administrators can permanently delete a report to free database space."""
+
+    def test_admin_deletes_report_with_its_history_and_alerts(self):
+        from app.models import Escalation, Issue, IssueStatusHistory
+        token = self.admin_token(); h = {"Authorization": "Bearer " + token}
+        keep = self.report(title="Keep this one")
+        gone = self.report()
+        with self.Session() as db:  # a stored photo, as an upload would leave it
+            db.get(Issue, gone["id"]).image_data = "data:image/png;base64," + "A" * 400; db.commit()
+        self.client.patch(f"/issues/{gone['id']}/status", headers=h, json={"status": "Resolved"})
+        self.client.post(f"/issues/track/{gone['tracking_code']}/feedback", json={"fixed": False})  # creates an alert
+        r = self.client.delete(f"/issues/{gone['id']}", headers=h)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["deleted"], True); self.assertGreater(r.json()["photo_bytes_freed"], 400)
+        with self.Session() as db:
+            self.assertIsNone(db.get(Issue, gone["id"]))
+            self.assertEqual(db.query(IssueStatusHistory).filter_by(issue_id=gone["id"]).count(), 0)
+            self.assertEqual(db.query(Escalation).filter_by(issue_id=gone["id"]).count(), 0)
+            self.assertIsNotNone(db.get(Issue, keep["id"]))
+            self.assertGreater(db.query(IssueStatusHistory).filter_by(issue_id=keep["id"]).count(), 0)
+        self.assertEqual(self.client.get("/issues/track/" + gone["tracking_code"]).status_code, 404)
+        self.assertEqual(self.client.delete(f"/issues/{gone['id']}", headers=h).status_code, 404)
+
+    def test_only_administrators_can_delete(self):
+        issue = self.report()
+        self.assertIn(self.client.delete(f"/issues/{issue['id']}").status_code, (401, 403))
+        token = self.admin_token(); h = {"Authorization": "Bearer " + token}
+        self.client.post("/issues/staff/users", headers=h, json={"email": "tech@campus.test", "full_name": "Tech", "password": "secure-staff-password", "department": "Electrical Maintenance", "role": "staff"})
+        staff = self.client.post("/issues/staff/login", json={"email": "tech@campus.test", "password": "secure-staff-password"}).json()["access_token"]
+        self.assertEqual(self.client.delete(f"/issues/{issue['id']}", headers={"Authorization": "Bearer " + staff}).status_code, 403)
+        self.assertEqual(self.client.get("/issues/track/" + issue["tracking_code"]).status_code, 200)

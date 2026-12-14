@@ -96,17 +96,37 @@ function HideControl({issue, s}) {
   </div>;
 }
 
+/** Admins permanently delete a report to free database space. Asks first; cannot be undone. */
+function DeleteReportButton({issue, s, compact = false}) {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (s.user?.role !== "admin") return null;
+  const photos = (issue.image_data ? 1 : 0) + (issue.resolution_image ? 1 : 0);
+  return <>
+    <button type="button" className={`btn btn-ghost btn-sm btn-delete ${compact ? "" : "delete-report"}`} onClick={() => setAsk(true)} aria-label={`Delete report #${issue.id}`}>
+      <Trash2 size={14} aria-hidden="true"/>{compact ? "Delete" : "Delete this report"}
+    </button>
+    {ask && <ConfirmDialog title="Delete this report?" confirmLabel="Delete report" tone="danger" busy={busy} onCancel={() => setAsk(false)}
+      onConfirm={async () => { setBusy(true); const ok = await s.deleteReport(issue.id); setBusy(false); if (ok) setAsk(false); }}>
+      <p className="delete-who"><strong>#{issue.id} {issue.title}</strong><span>{issue.department || issue.category}{photos ? ` · ${photos === 1 ? "1 photo" : `${photos} photos`}` : ""}</span></p>
+      <p><strong>This cannot be undone.</strong></p>
+      <p className="muted">The report, its photos, status history and alerts are removed from the database, which frees space. The reporter's tracking code will stop working.</p>
+      {!issue.is_hidden && <p className="muted">To keep it but take it out of lists and statistics, use Hide this report instead.</p>}
+    </ConfirmDialog>}
+  </>;
+}
+
 /** Admins: hidden test or spam reports, with a way to bring each back. */
 function HiddenReports({s}) {
   const items = s.hiddenIssues || [];
   if (!items.length) return null;
   return <section className="panel">
-    <div className="panel-head"><div><h2>Hidden reports</h2><p>Test or spam reports kept out of lists and statistics. Nothing was deleted.</p></div></div>
+    <div className="panel-head"><div><h2>Hidden reports</h2><p>Test or spam reports kept out of lists and statistics. Delete them to free database space.</p></div></div>
     <ul className="hidden-list">{items.map(i => {
       const last = (i.ai_analysis?.visibility_changes || []).slice(-1)[0];
       return <li key={i.id}>
         <div><strong>#{i.id} {i.title}</strong><span>{i.department}{last ? `. Hidden by ${last.by}, ${formatDateTime(last.at)}${last.reason ? `: ${last.reason}` : ""}` : ""}</span></div>
-        <button className="btn btn-secondary btn-sm" onClick={() => s.setHiddenOf(i.id, false)}>Show again</button>
+        <div className="row-actions"><button className="btn btn-secondary btn-sm" onClick={() => s.setHiddenOf(i.id, false)}>Show again</button><DeleteReportButton issue={i} s={s} compact/></div>
       </li>;
     })}</ul>
   </section>;
@@ -212,6 +232,7 @@ function TaskDrawer({issue, s, onClose, onResolve}) {
         </dl>
         {isOpen(issue) || issue.ai_analysis?.routing_changes ? <RerouteControl key={`${issue.id}-${issue.category}`} issue={issue} s={s}/> : null}
         <HideControl key={`hide-${issue.id}`} issue={issue} s={s}/>
+        <DeleteReportButton key={`delete-${issue.id}`} issue={issue} s={s}/>
         <h3 className="section-title">Description</h3>
         <p className="prose">{issue.description}</p>
         {issue.resolution_note && <><h3 className="section-title">Resolution note</h3><p className="prose">{issue.resolution_note}</p></>}

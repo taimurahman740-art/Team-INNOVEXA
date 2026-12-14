@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {
   acknowledgeEscalation, assignIssue, confirmPriority, rerouteIssue, getHiddenIssues, setIssueHidden, getPriorityModel, retrainPriorityModel, bootstrapStaffAdmin, changeStaffPassword, createStaffUser, getEscalations, getIssueHistory, getResponseTargets, getResponseTimes, runEscalationCheck, updateResponseTargets,
-  getStaffIssues, getStaffSetupStatus, reviewDuplicate, getStaffUsers, loginStaff, resetStaffPassword, setStaffActive, deleteStaffUser,
+  getStaffIssues, getStaffSetupStatus, reviewDuplicate, getStaffUsers, deleteIssue, loginStaff, resetStaffPassword, setStaffActive, deleteStaffUser,
 } from "./api.js";
 
 // The signed-in session survives a page reload in this tab only (sessionStorage is
@@ -74,6 +74,17 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
       onPublicChange?.();
       return true;
     } catch (err) { failed(err, hidden ? "Could not hide the report." : "Could not show the report again."); return false; }
+  }
+  /** Admins permanently delete a report (with its photos, history and alerts) to free database space. */
+  async function deleteReport(id) {
+    try {
+      await deleteIssue(id, token);
+      setStaffIssues(old => old.filter(x => x.id !== id)); setHiddenIssues(old => old.filter(x => x.id !== id));
+      setEscalations(old => old.filter(e => e.issue_id !== id));
+      setSuccess(`Report #${id} deleted.`); setError("");
+      onPublicChange?.();
+      return true;
+    } catch (err) { failed(err, "Could not delete the report."); return false; }
   }
   async function retrainModel() {
     try {
@@ -262,6 +273,6 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
   return {
     setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, hiddenIssues, setHiddenOf, rerouteOf, retrainModel,
     error, setError, success, setSuccess, busy,
-    signIn, signOut, refresh, pollAlerts, focus, openIssue, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, deleteAccount, resetPassword, updateOwnPassword,
+    signIn, signOut, refresh, pollAlerts, focus, openIssue, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, deleteAccount, deleteReport, resetPassword, updateOwnPassword,
   };
 }
