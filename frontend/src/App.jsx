@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Activity, AlertTriangle, BellRing, RotateCcw, Languages, Monitor, Moon, Sun, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
+import {Activity, AlertTriangle, BellRing, ChevronRight, RotateCcw, Languages, Monitor, Moon, Sun, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
 import {API_BASE, getIssueTracking, getIssues, patchStatus, patchStatusWithPhoto} from "./api.js";
 import CampusMap from "./CampusMap.jsx";
 import MeTooButton from "./MeToo.jsx";
@@ -149,7 +149,7 @@ export default function App() {
   const results={};settled.forEach((r,k)=>{if(r.status==="fulfilled"&&r.value)results[list[k].code]=r.value;});
   const merged=mergeTracking(list,results);saveMyReports(merged);setMine(merged);setMineLoading(false);
   // A status that changed since the last check becomes a phone notification (when allowed).
-  merged.forEach((r,k)=>{const before=list[k].last_status;if(before&&r.last_status&&before!==r.last_status)notify(`Your report "${r.title}" is now ${r.last_status}.`,r.code);});
+  merged.forEach((r,k)=>{const before=list[k].last_status;if(before&&r.last_status&&before!==r.last_status)notify(`Your report "${r.title}" is now ${r.last_status}.`,r.code,undefined,`/?track=${encodeURIComponent(r.code)}`);});
  },[]);
  // Check your own reports every 2 minutes while the app is open, so updates arrive without a reload.
  useEffect(()=>{if(!live)return undefined;const t=setInterval(()=>{if(loadMyReports().some(r=>!["Resolved","Closed"].includes(r.last_status)))refreshMine();},120000);return()=>clearInterval(t);},[live,refreshMine]);
@@ -180,7 +180,7 @@ export default function App() {
   let told=[];try{told=JSON.parse(localStorage.getItem(NOTIFIED_KEY)||"[]");}catch{/* storage unavailable */}
   const fresh=staffAlerts.filter(e=>e.kind==="reopened"&&!told.includes(e.id));
   if(!fresh.length)return;
-  fresh.slice(0,3).forEach(e=>notify("A task is not fixed. The reporter says it is still broken.",`reopened-${e.id}`,`#${e.issue_id} ${e.issue_title}`));
+  fresh.slice(0,3).forEach(e=>notify("A task is not fixed. The reporter says it is still broken.",`reopened-${e.id}`,`#${e.issue_id} ${e.issue_title}`,`/?report=${e.issue_id}`));
   try{localStorage.setItem(NOTIFIED_KEY,JSON.stringify([...told,...fresh.map(e=>e.id)].slice(-200)));}catch{/* storage unavailable */}
  },[staffUser,staffAlerts.map(e=>e.id).join(",")]);
  const bellCount=staffUser?staffAlerts.length:unread.length;
@@ -191,6 +191,27 @@ export default function App() {
   setMine(rememberReport(item));
  }
  const go=v=>{setView(v);setMobileNavOpen(false);setBellOpen(false);setProfileOpen(false);};
+ // Open one report's details (staff) from a bell alert or a tapped notification.
+ const showReport=id=>{session.openIssue(id);go(isAdmin?"admin-reports":"staff-tasks");};
+ // A tapped notification brings a link: /?report=26 (staff) or /?track=INX-... (reporter).
+ // If staff are not signed in yet, the report opens once they are.
+ const [pendingReport,setPendingReport]=useState(null);
+ const openFromUrl=url=>{
+  let q;try{q=new URL(url,window.location.origin).searchParams;}catch{return;}
+  const code=q.get("track"),report=Number(q.get("report"));
+  if(code){setTrackCode(code.toUpperCase());setModal(false);go("tracking");}
+  else if(report>0){if(staffUser)showReport(report);else{setPendingReport(report);go("staff-signin");}}
+ };
+ const openRef=useRef(openFromUrl);openRef.current=openFromUrl;
+ useEffect(()=>{
+  const fromApp=e=>openRef.current(e.detail);
+  const fromWorker=e=>{if(e.data?.type==="innovexa-open")openRef.current(e.data.url);};
+  window.addEventListener("innovexa-open",fromApp);navigator.serviceWorker?.addEventListener?.("message",fromWorker);
+  // Opened fresh from a notification: read the link once, then tidy the address bar.
+  if(/[?&](report|track)=/.test(window.location.search)){openRef.current(window.location.href);window.history.replaceState(null,"",window.location.pathname);}
+  return()=>{window.removeEventListener("innovexa-open",fromApp);navigator.serviceWorker?.removeEventListener?.("message",fromWorker);};
+ },[]);
+ useEffect(()=>{if(staffUser&&pendingReport){showReport(pendingReport);setPendingReport(null);}},[staffUser,pendingReport]);
  const track=code=>{setTrackCode(code);setModal(false);go("tracking");};
  const markRead=()=>{const m=markAllSeen(mine);saveMyReports(m);setMine(m);};
  const meTooChanged=(id,r)=>setIssues(old=>old.map(i=>i.id===id?{...i,me_too:r.count,priority:r.priority}:i));
@@ -262,7 +283,7 @@ export default function App() {
        {staffUser?<>
         <div className="popover-head"><strong>Escalation alerts</strong></div>
         {notifySupported()&&notifyPerm==="default"&&<div className="notify-card compact"><BellRing size={16} aria-hidden="true"/><div><strong>Get a notification when a task comes back not fixed</strong></div><button className="btn btn-primary btn-sm" onClick={turnOnNotify}>Turn on</button></div>}
-        {staffAlerts.length?<ul className="alert-list compact">{staffAlerts.slice(0,5).map(e=><li key={e.id} className={e.kind==="reopened"?"alert-reopened":""}>{e.kind==="reopened"?<RotateCcw size={16} aria-hidden="true"/>:<Siren size={16} aria-hidden="true"/>}<div><strong>#{e.issue_id} {e.issue_title}</strong>{e.kind==="reopened"&&<em className="alert-kind">Not fixed</em>}<span>{e.reason}</span></div></li>)}</ul>
+        {staffAlerts.length?<ul className="alert-list compact">{staffAlerts.slice(0,5).map(e=><li key={e.id} className={e.kind==="reopened"?"alert-reopened":""}><button type="button" className="alert-open" onClick={()=>showReport(e.issue_id)} aria-label={`Open report #${e.issue_id}`}>{e.kind==="reopened"?<RotateCcw size={16} aria-hidden="true"/>:<Siren size={16} aria-hidden="true"/>}<div><strong>#{e.issue_id} {e.issue_title}</strong>{e.kind==="reopened"&&<em className="alert-kind">Not fixed</em>}<span>{e.reason}</span></div><ChevronRight size={16} aria-hidden="true" className="alert-go"/></button></li>)}</ul>
         :<p className="muted popover-empty">No open escalation alerts.</p>}
         <button className="btn btn-secondary btn-sm btn-block" onClick={()=>{setBellOpen(false);go(isAdmin?"admin-escalations":staffAlerts.some(e=>e.kind==="reopened")?"staff-tasks":"staff-dashboard");}}>{isAdmin?"Open escalations":staffAlerts.some(e=>e.kind==="reopened")?"Open tasks":"Open dashboard"}</button>
        </>:<>

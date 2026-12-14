@@ -87,6 +87,10 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
     Promise.resolve().then(() => getResponseTargets(accessToken)).then(r => setTargets(Array.isArray(r) ? r : [])).catch(() => setTargets([]));
     Promise.resolve().then(() => getEscalations(accessToken)).then(r => setEscalations(Array.isArray(r) ? r : [])).catch(() => setEscalations([]));
   }
+  // Which report's details to open next (from a bell alert or a tapped notification); n changes every time.
+  const [focus, setFocus] = useState(null);
+  const openIssue = id => setFocus(f => ({id: Number(id), n: (f?.n || 0) + 1}));
+
   // Called every 30 s while signed in: new alerts reach the bell without pressing Refresh.
   // When a reporter reopens a report ("Still broken"), the task list is reloaded too, so the badge shows.
   async function pollAlerts() {
@@ -248,6 +252,6 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
   return {
     setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, hiddenIssues, setHiddenOf, rerouteOf, retrainModel,
     error, setError, success, setSuccess, busy,
-    signIn, signOut, refresh, pollAlerts, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, resetPassword, updateOwnPassword,
+    signIn, signOut, refresh, pollAlerts, focus, openIssue, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, resetPassword, updateOwnPassword,
   };
 }

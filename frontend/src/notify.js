@@ -13,12 +13,16 @@ export async function enableNotify() {
 }
 
 // `detail` (a report number and title) is added after the translated text, untranslated.
-export async function notify(body, tag, detail) {
+// `url` is where tapping the notification goes, e.g. "/?report=26" (see openFromUrl in App.jsx).
+export async function notify(body, tag, detail, url = "/") {
   if (notifyState() !== "granted") return;
-  const options = {body: say(body) + (detail ? `\n${detail}` : ""), tag, icon: "/pwa-192x192.png", badge: "/pwa-192x192.png"};
+  const options = {body: say(body) + (detail ? `\n${detail}` : ""), tag, icon: "/pwa-192x192.png", badge: "/pwa-192x192.png", data: {url}};
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
     if (reg?.showNotification) { await reg.showNotification("INNOVEXA", options); return; }
   } catch { /* no service worker here: show it directly below */ }
-  try { new Notification("INNOVEXA", options); } catch { /* notifications are a convenience; the bell still shows the update */ }
+  try {
+    const n = new Notification("INNOVEXA", options);
+    n.onclick = () => { window.focus(); n.close(); window.dispatchEvent(new CustomEvent("innovexa-open", {detail: url})); };
+  } catch { /* notifications are a convenience; the bell still shows the update */ }
 }
