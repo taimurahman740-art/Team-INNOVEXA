@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Activity, AlertTriangle, BellRing, ChevronRight, RotateCcw, Languages, Monitor, Moon, Sun, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
+import {Activity, AlertTriangle, BellRing, ChevronDown, ChevronRight, ChevronUp, RotateCcw, Languages, Monitor, Moon, Sun, Camera, House, Info, Map as MapIcon, ChartColumn, Bell, ClipboardList, FileText, Inbox, KeyRound, LayoutDashboard, ListChecks, LogIn, LogOut, Menu, Plus, RefreshCw, Repeat, Search, ShieldAlert, ShieldCheck, Siren, UserCheck, Users, WifiOff, X} from "lucide-react";
 import {API_BASE, getIssueTracking, getIssues, patchStatus, patchStatusWithPhoto} from "./api.js";
 import CampusMap from "./CampusMap.jsx";
 import MeTooButton from "./MeToo.jsx";
@@ -43,6 +43,7 @@ const VIEWS = {
  account: ["Account", "Your staff account.", "account"],
 };
 const NOTIFIED_KEY = "innovexa-staff-notified";
+const REPORTS_PAGE = 5; // rows of "All campus reports" shown at first, and added by each "See more"
 // Pages for students and other reporters; hidden from signed-in staff and admins.
 const STUDENT_VIEWS = ["overview", "myreports", "tracking", "notifications"];
 const SECTION_VIEW = {dashboard: "staff-dashboard", assigned: "staff-assigned", tasks: "staff-tasks", overview: "admin-overview", reports: "admin-reports", analytics: "admin-analytics", recurring: "admin-recurring", escalations: "admin-escalations", team: "admin-team", account: "account"};
@@ -106,6 +107,9 @@ export default function App() {
  const [issues,setIssues]=useState(demo),[live,setLive]=useState(false),[loading,setLoading]=useState(true);
  const [notice,setNotice]=useState("Demo mode: connect the backend to save reports.");
  const [query,setQuery]=useState(""),[filter,setFilter]=useState("all"),[modal,setModal]=useState(false);
+ // All campus reports: the newest few first; "See more" shows the next batch.
+ const [shown,setShown]=useState(REPORTS_PAGE);
+ useEffect(()=>setShown(REPORTS_PAGE),[query,filter]);
  const [reportOpts,setReportOpts]=useState({}),[mapKey,setMapKey]=useState(0),[notifyPerm,setNotifyPerm]=useState(notifyState);
  const openReport=(opts={})=>{setReportOpts(opts);setModal(true);setMobileNavOpen(false);};
  const [view,setView]=useState("overview"),[mobileNavOpen,setMobileNavOpen]=useState(false),[bellOpen,setBellOpen]=useState(false),[profileOpen,setProfileOpen]=useState(false);
@@ -358,7 +362,7 @@ export default function App() {
        :<EmptyState icon={Search} title="No reports match these filters" action={<button className="btn btn-secondary" onClick={()=>{setQuery("");setFilter("all");}}>Clear filters</button>}>Try a different search term or status.</EmptyState>)
      :<div className="table-wrap"><table className="table reports-table">
       <thead><tr><th scope="col">Report</th><th scope="col">Department</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Reported</th></tr></thead>
-      <tbody>{filtered.map(i=><tr key={i.id}>
+      <tbody>{filtered.slice(0,shown).map(i=><tr key={i.id}>
        <td data-label="Report"><div className="cell-title"><h3>{i.title}</h3><CategoryTag category={i.category}/></div></td>
        <td data-label="Department">{i.department||"Being assigned"}</td>
        <td data-label="Priority"><PriorityBadge priority={i.priority}/></td>
@@ -366,6 +370,12 @@ export default function App() {
        <td data-label="Reported"><span className="cell-date">{typeof i.id==="number"?formatDate(i.created_at):"Demo record"}</span><span className="cell-sub">{typeof i.id==="number"?timeAgo(i.created_at):""}</span></td>
       </tr>)}</tbody>
      </table></div>}
+     {!loading&&filtered.length>REPORTS_PAGE&&<div className="see-more">
+      <span className="see-more-count" translate="no">{Math.min(shown,filtered.length)} / {filtered.length}</span>
+      {shown<filtered.length
+       ?<button className="btn btn-secondary btn-sm" onClick={()=>setShown(n=>n+REPORTS_PAGE*2)}><ChevronDown size={16} aria-hidden="true"/>See more</button>
+       :<button className="btn btn-ghost btn-sm" onClick={()=>setShown(REPORTS_PAGE)}><ChevronUp size={16} aria-hidden="true"/>Show less</button>}
+     </div>}
     </section>
    </>}
    </div>

@@ -1193,3 +1193,7 @@ html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto
 .grid-team .table td,.grid-team .table th{padding-left:10px;padding-right:10px}
 .grid-team .cell-sub{overflow-wrap:anywhere}
 .grid-team .cell-title{min-width:120px}
+
+/* All campus reports: See more / Show less */
+.see-more{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px}
+.see-more-count{font-size:13px;color:var(--text-2)}
