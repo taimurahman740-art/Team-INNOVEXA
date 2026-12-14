@@ -262,6 +262,8 @@ function TaskList({s, scope, title, sub}) {
       : sort === "oldest" ? new Date(a.created_at) - new Date(b.created_at)
       : priorityRank(a.priority) - priorityRank(b.priority) || new Date(a.created_at) - new Date(b.created_at)),
   [s.staffIssues, scope, status, priority, dept, query, sort, user]);
+  // A bell alert or a tapped notification asks for one report: open its details straight away.
+  useEffect(() => { if (s.focus?.id) { setDetail(s.focus.id); window.scrollTo?.({top: 0}); } }, [s.focus?.n]);
   const current = detail && s.staffIssues.find(i => i.id === detail);
   const filtered = query || status !== "open" || priority !== "All" || dept !== "All";
 

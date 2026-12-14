@@ -7,6 +7,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // Tapping a notification opens the report it is about (public/sw-notify.js).
+      workbox: { importScripts: ["/sw-notify.js"] },
       manifest: {
         id: "/",
         name: "INNOVEXA Smart Campus",

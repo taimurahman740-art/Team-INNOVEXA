@@ -1168,3 +1168,11 @@ html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto
 :where(html[data-theme="dark"]) .alert-kind{color:#FB923C}
 .notify-card.compact{padding:10px 12px;margin:0 0 10px;gap:10px;align-items:center}
 .notify-card.compact strong{font-size:13px}
+
+/* Bell alerts open their report */
+.alert-list.compact li:has(> .alert-open){padding:0}
+.alert-open{display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:inherit}
+.alert-open:hover{background:rgba(127,127,127,.08)}
+.alert-open:focus-visible{outline:2px solid var(--iris);outline-offset:-2px}
+.alert-open > div{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.alert-open .alert-go{flex:none;align-self:center;color:var(--text-2)}
