@@ -123,3 +123,15 @@ def test_delete_safety_rules(client_and_users):
     db.add(second); db.commit(); db.refresh(second)
     # with two active administrators, one may delete the other
     assert client.delete(f"/issues/staff/users/{second.id}", headers=auth(create_access_token(admin))).status_code == 200
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
+def test_browser_may_send_every_method_the_app_uses(client_and_users, method):
+    """A browser asks first (CORS preflight). A method missing here fails in the browser only,
+    showing "Cannot reach the campus server", even though direct API calls work."""
+    client = client_and_users[0]
+    r = client.options("/issues/staff/users/1", headers={"Origin": "https://team-innovexa.onrender.com",
+                                                         "Access-Control-Request-Method": method,
+                                                         "Access-Control-Request-Headers": "authorization"})
+    assert r.status_code == 200, r.text
+    assert method in r.headers.get("access-control-allow-methods", "")
