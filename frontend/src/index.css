@@ -1179,3 +1179,17 @@ html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto
 
 /* Staff tab bar on phones: four tabs, no camera */
 @media (max-width:760px){.tabbar.tabbar-staff{grid-template-columns:repeat(4,1fr)}}
+
+/* Staff directory: Delete */
+.btn-delete{color:#DC2626}
+.btn-delete:hover:not(:disabled){background:rgba(220,38,38,.1);color:#B91C1C}
+:where(html[data-theme="dark"]) .btn-delete{color:#F87171}
+.delete-who{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;padding:10px 12px;border-radius:var(--r);background:var(--surface-2,rgba(127,127,127,.08))}
+.delete-who span{font-size:13px;color:var(--text-2)}
+/* Staff directory: the three account actions stack in one column, so the table fits */
+.grid-team td[data-label="Actions"] .row-actions{flex-direction:column;align-items:flex-end;flex-wrap:nowrap;gap:4px}
+.grid-team td[data-label="Actions"] .btn{white-space:nowrap}
+@media (max-width:640px){.grid-team td[data-label="Actions"] .row-actions{flex-direction:row;flex-wrap:wrap;align-items:center}}
+.grid-team .table td,.grid-team .table th{padding-left:10px;padding-right:10px}
+.grid-team .cell-sub{overflow-wrap:anywhere}
+.grid-team .cell-title{min-width:120px}

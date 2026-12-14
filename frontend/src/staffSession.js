@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {
   acknowledgeEscalation, assignIssue, confirmPriority, rerouteIssue, getHiddenIssues, setIssueHidden, getPriorityModel, retrainPriorityModel, bootstrapStaffAdmin, changeStaffPassword, createStaffUser, getEscalations, getIssueHistory, getResponseTargets, getResponseTimes, runEscalationCheck, updateResponseTargets,
-  getStaffIssues, getStaffSetupStatus, reviewDuplicate, getStaffUsers, loginStaff, resetStaffPassword, setStaffActive,
+  getStaffIssues, getStaffSetupStatus, reviewDuplicate, getStaffUsers, loginStaff, resetStaffPassword, setStaffActive, deleteStaffUser,
 } from "./api.js";
 
 // The signed-in session survives a page reload in this tab only (sessionStorage is
@@ -222,6 +222,16 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
     } catch (err) { failed(err, "Could not update account."); }
   }
 
+  // Permanent. Their assigned reports become unassigned, so the task lists are reloaded too.
+  async function deleteAccount(member) {
+    try {
+      await deleteStaffUser(member.id, token);
+      const [users, list] = await Promise.all([getStaffUsers(token), getStaffIssues(token)]);
+      setStaffUsers(users); setStaffIssues(list);
+      setSuccess("Account deleted."); setError(""); return true;
+    } catch (err) { failed(err, "Could not delete account."); return false; }
+  }
+
   async function resetPassword(member, value) {
     if (value.length < 12) { setError("Password must be at least 12 characters."); return false; }
     try {
@@ -252,6 +262,6 @@ export function useStaffSession({issues = [], onUpdate, onPublicChange, enabled 
   return {
     setupAvailable, authReady, bootstrapMode, setBootstrapMode, token, user, staffIssues, staffUsers, timings, history, targets, escalations, acknowledge, checkNow, saveTargets, priorityModel, confirmPriorityOf, hiddenIssues, setHiddenOf, rerouteOf, retrainModel,
     error, setError, success, setSuccess, busy,
-    signIn, signOut, refresh, pollAlerts, focus, openIssue, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, resetPassword, updateOwnPassword,
+    signIn, signOut, refresh, pollAlerts, focus, openIssue, changeStatus, assign, reviewDuplicateOf, loadHistory, addStaff, updateAccountActive, deleteAccount, resetPassword, updateOwnPassword,
   };
 }
