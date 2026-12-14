@@ -43,6 +43,8 @@ const VIEWS = {
  account: ["Account", "Your staff account.", "account"],
 };
 const NOTIFIED_KEY = "innovexa-staff-notified";
+// Pages for students and other reporters; hidden from signed-in staff and admins.
+const STUDENT_VIEWS = ["overview", "myreports", "tracking", "notifications"];
 const SECTION_VIEW = {dashboard: "staff-dashboard", assigned: "staff-assigned", tasks: "staff-tasks", overview: "admin-overview", reports: "admin-reports", analytics: "admin-analytics", recurring: "admin-recurring", escalations: "admin-escalations", team: "admin-team", account: "account"};
 const FILTERS = [["all", "All"], ["open", "Open"], ["resolved", "Resolved"]];
 
@@ -158,7 +160,8 @@ export default function App() {
  useEffect(()=>{if(["myreports","notifications"].includes(view)&&live)refreshMine();},[view,live,refreshMine]);
  useEffect(()=>{if(!bellOpen)return undefined;const close=e=>{if(!bellRef.current?.contains(e.target))setBellOpen(false);};document.addEventListener("mousedown",close);return()=>document.removeEventListener("mousedown",close);},[bellOpen]);
  // Leaving a staff page after sign-out goes back to the public overview.
- useEffect(()=>{if(!staffUser&&VIEWS[view]?.[2]&&view!=="staff-signin")setView("staff-signin");if(staffUser&&view==="staff-signin")setView(isAdmin?"admin-overview":"staff-dashboard");},[staffUser,isAdmin,view]);
+ // Staff and admins have their own dashboards: student pages send them there.
+ useEffect(()=>{if(!staffUser&&VIEWS[view]?.[2]&&view!=="staff-signin")setView("staff-signin");if(staffUser&&(view==="staff-signin"||STUDENT_VIEWS.includes(view)))setView(isAdmin?"admin-overview":"staff-dashboard");},[staffUser,isAdmin,view]);
 
  const filtered=useMemo(()=>issues
   .filter(i=>filter==="all"||(filter==="open"?isOpen(i):!isOpen(i)))
@@ -226,13 +229,16 @@ export default function App() {
     <button className="mobile-menu-toggle" type="button" aria-expanded={mobileNavOpen} aria-controls="mobile-workspace-nav" onClick={()=>setMobileNavOpen(o=>!o)}>{mobileNavOpen?<X size={18}/>:<Menu size={18}/>}<span>Menu</span></button>
    </div>
    <nav className={`nav ${mobileNavOpen?"open":""}`} id="mobile-workspace-nav" aria-label="Workspace navigation">
+    {/* Student pages (overview, reporting, my reports, tracking, notifications) are hidden once staff sign in. */}
     <div className="nav-group"><span className="nav-heading">Campus</span>
-     {navItem("overview",LayoutDashboard,"Overview")}
+     {!staffUser&&navItem("overview",LayoutDashboard,"Overview")}
      {navItem("map",MapIcon,"Campus map")}
-     <button className="nav-link" onClick={()=>openReport()}><Plus size={18} aria-hidden="true"/><span>Report an issue</span></button>
-     {navItem("myreports",FileText,"My reports",mine.length||null)}
-     {navItem("tracking",Search,"Track a report")}
-     {navItem("notifications",Bell,"Notifications",unread.length||null)}
+     {!staffUser&&<>
+      <button className="nav-link" onClick={()=>openReport()}><Plus size={18} aria-hidden="true"/><span>Report an issue</span></button>
+      {navItem("myreports",FileText,"My reports",mine.length||null)}
+      {navItem("tracking",Search,"Track a report")}
+      {navItem("notifications",Bell,"Notifications",unread.length||null)}
+     </>}
     </div>
     {staffUser?<div className="nav-group"><span className="nav-heading">Maintenance</span>
      {navItem("staff-dashboard",ClipboardList,"Staff dashboard")}
@@ -300,7 +306,7 @@ export default function App() {
        <button role="menuitem" className="menu-item" onClick={()=>{setProfileOpen(false);session.signOut();go("overview");}}><LogOut size={16}/>Sign out</button>
       </div>}
      </div>:!staffView&&<button className="btn btn-ghost btn-sm hide-sm" onClick={()=>go("staff-signin")}><LogIn size={16}/>Staff sign in</button>}
-     {!staffView&&<button className="btn btn-primary" onClick={()=>openReport()}><Plus size={16}/>Report issue</button>}
+     {!staffUser&&<button className="btn btn-primary" onClick={()=>openReport()}><Plus size={16}/>Report issue</button>}
     </div>
    </header>
 
@@ -317,7 +323,7 @@ export default function App() {
      <span>{notifyPerm==="denied"?"Allow notifications for this site in your browser settings to turn them on.":"Updates arrive while INNOVEXA is open or running in the background on this device."}</span></div>
      {notifyPerm==="default"&&<button className="btn btn-primary btn-sm" onClick={turnOnNotify}>Turn on</button>}</div>}
     <Notifications reports={mine} onMarkRead={markRead} onTrack={track}/></>
-   :view==="map"?<CampusMap standalone live={live} lang={lang} refreshKey={mapKey} onReportHere={b=>openReport({building:b})}/>
+   :view==="map"?<CampusMap standalone live={live} lang={lang} refreshKey={mapKey} onReportHere={staffUser?undefined:b=>openReport({building:b})}/>
    :view==="system"?<SystemOverview onOpen={v=>{if(v==="report"){openReport();return;}const needsStaff=v.startsWith("staff-")||v.startsWith("admin-");go(needsStaff&&!staffUser?"staff-signin":needsStaff&&v.startsWith("admin-")&&!isAdmin?"staff-dashboard":v);}}/>
    :<>
     <section className="welcome">
@@ -330,7 +336,7 @@ export default function App() {
      <Metric label="Being processed" value={processing} note="Work in progress"/>
      <Metric label="Resolved" value={resolved} note="Resolved or closed"/>
     </section>
-    <CampusMap compact live={live} lang={lang} refreshKey={mapKey} onReportHere={b=>openReport({building:b})}/>
+    <CampusMap compact live={live} lang={lang} refreshKey={mapKey} onReportHere={staffUser?undefined:b=>openReport({building:b})}/>
     <section className="panel">
      <div className="panel-head"><div><h2>Recent activity</h2><p>The latest reports on campus.</p></div></div>
      {loading?<SkeletonRows rows={3}/>:recent.length===0?<p className="chart-empty">No reports yet.</p>:
@@ -367,7 +373,21 @@ export default function App() {
   </main>
   {modal&&<ReportDialog onClose={()=>setModal(false)} onSaved={saved} onTrack={track} initialBuilding={reportOpts.building||""} startWithCamera={!!reportOpts.camera}/>}
   {/* Phones: a native-style tab bar with the camera in the middle. */}
-  {!modal&&!mobileNavOpen&&<nav className="tabbar" aria-label="Quick navigation">
+  {/* Staff and admins: their own tab bar (no reporting camera). */}
+  {!modal&&!mobileNavOpen&&staffUser&&<nav className="tabbar tabbar-staff" aria-label="Quick navigation">
+   {isAdmin?<>
+    <button className={view==="admin-overview"?"active":""} aria-current={view==="admin-overview"?"page":undefined} onClick={()=>go("admin-overview")}><ShieldCheck size={21} aria-hidden="true"/><span>Overview</span></button>
+    <button className={view==="admin-reports"?"active":""} aria-current={view==="admin-reports"?"page":undefined} onClick={()=>go("admin-reports")}><Inbox size={21} aria-hidden="true"/><span>Reports</span></button>
+    <button className={view==="map"?"active":""} aria-current={view==="map"?"page":undefined} onClick={()=>go("map")}><MapIcon size={21} aria-hidden="true"/><span>Map</span></button>
+    <button className={view==="admin-escalations"?"active":""} aria-current={view==="admin-escalations"?"page":undefined} onClick={()=>go("admin-escalations")}><Siren size={21} aria-hidden="true"/><span>Alerts</span>{staffAlerts.length>0&&<i className="tabbar-badge">{staffAlerts.length}</i>}</button>
+   </>:<>
+    <button className={view==="staff-dashboard"?"active":""} aria-current={view==="staff-dashboard"?"page":undefined} onClick={()=>go("staff-dashboard")}><ClipboardList size={21} aria-hidden="true"/><span>Dashboard</span></button>
+    <button className={view==="staff-tasks"?"active":""} aria-current={view==="staff-tasks"?"page":undefined} onClick={()=>go("staff-tasks")}><ListChecks size={21} aria-hidden="true"/><span>Tasks</span>{staffAlerts.length>0&&<i className="tabbar-badge">{staffAlerts.length}</i>}</button>
+    <button className={view==="staff-assigned"?"active":""} aria-current={view==="staff-assigned"?"page":undefined} onClick={()=>go("staff-assigned")}><UserCheck size={21} aria-hidden="true"/><span>Assigned</span></button>
+    <button className={view==="map"?"active":""} aria-current={view==="map"?"page":undefined} onClick={()=>go("map")}><MapIcon size={21} aria-hidden="true"/><span>Map</span></button>
+   </>}
+  </nav>}
+  {!modal&&!mobileNavOpen&&!staffUser&&<nav className="tabbar" aria-label="Quick navigation">
    <button className={view==="overview"?"active":""} aria-current={view==="overview"?"page":undefined} onClick={()=>go("overview")}><House size={21} aria-hidden="true"/><span>Home</span></button>
    <button className={view==="map"?"active":""} aria-current={view==="map"?"page":undefined} onClick={()=>go("map")}><MapIcon size={21} aria-hidden="true"/><span>Map</span></button>
    <button className="tabbar-camera" onClick={()=>openReport({camera:true})} aria-label="Report with camera"><span><Camera size={26} aria-hidden="true"/></span></button>
