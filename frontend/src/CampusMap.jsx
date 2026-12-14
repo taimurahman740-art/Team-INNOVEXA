@@ -2,7 +2,7 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import {MapPin, Plus, X} from "lucide-react";
 import {getCampusMap} from "./api.js";
 import {BUILDINGS, LANDMARKS, PHOTO_POS, PHOTO_SIZE, PLACES, ROADS, buildingName} from "./campusMap.js";
-import {K, SCENE, roofHeight} from "./campus3d.js";
+import {K, SCENE} from "./campus3d.js";
 import {categoryName} from "./ui.js";
 
 const ALL = {...BUILDINGS, ...PLACES};
@@ -11,7 +11,7 @@ const ALL = {...BUILDINGS, ...PLACES};
 const TOP = 90;   // room above the map for the tallest building and its pin
 const HILL = "M0 0H1000V118C930 128 880 70 800 70C720 70 690 22 600 20C520 18 470 46 400 64C300 92 210 150 150 230C110 290 60 360 0 380Z";
 
-/** The official Tongmyong University campus map, unchanged, with report pins on its numbered buildings. */
+/** The official Tongmyong University campus map, unchanged. Its numbered buildings can be tapped; no marks are drawn on it. */
 function PhotoMap({counts, selected, pick, lang}) {
   const [W, H] = PHOTO_SIZE;
   const at = ([x, y]) => ({left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`});
@@ -21,9 +21,8 @@ function PhotoMap({counts, selected, pick, lang}) {
       {Object.entries(PHOTO_POS).map(([id, pos]) => {
         const n = Number(id), b = counts[n];
         return (
-          <button key={id} type="button" className={`photo-spot ${pos[1] < 120 ? "below" : ""} ${b ? `has ${tone(b)}` : ""} ${selected === n ? "selected" : ""}`} style={at(pos)}
+          <button key={id} type="button" className={`photo-spot ${selected === n ? "selected" : ""}`} style={at(pos)}
             onClick={() => pick(n)} aria-label={b ? `${buildingName(n, lang)}: ${b.open} open` : buildingName(n, lang)}>
-            {b && <span className="photo-pin"><b>{b.open}</b></span>}
           </button>
         );
       })}
@@ -32,13 +31,7 @@ function PhotoMap({counts, selected, pick, lang}) {
   );
 }
 
-function tone(b) {
-  if (!b) return "calm";
-  if (b.high > 0) return "hot";
-  return b.in_progress === b.open ? "working" : "open";
-}
-
-/** Tongmyong campus with a pin on every building that has open reports. Counts only. */
+/** Tongmyong campus map. Report counts are listed beside it; nothing is drawn on the buildings. */
 function useNarrow() {
   const query = "(max-width: 760px)";
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(query).matches);
@@ -51,7 +44,6 @@ function useNarrow() {
 
 export default function CampusMap({live, lang, compact = false, standalone = false, refreshKey = 0, onReportHere}) {
   const narrow = useNarrow();
-  const pinScale = narrow ? 1.5 : 1.2;
   const canvas = useRef(null);
   // On a phone the map is wider than the screen; start in the middle of campus and swipe sideways.
   useEffect(() => { const c = canvas.current; if (narrow && c) c.scrollLeft = (c.scrollWidth - c.clientWidth) / 2; }, [narrow]);
@@ -83,17 +75,12 @@ export default function CampusMap({live, lang, compact = false, standalone = fal
           <button type="button" className={view === "photo" ? "active" : ""} aria-pressed={view === "photo"} onClick={() => setView("photo")}>Campus map</button>
           <button type="button" className={view === "3d" ? "active" : ""} aria-pressed={view === "3d"} onClick={() => setView("3d")}>3D</button>
         </div>
-        <ul className="map-legend" aria-label="Map legend">
-          <li><i className="pin-dot open"/>Open</li>
-          <li><i className="pin-dot working"/>Being repaired</li>
-          <li><i className="pin-dot hot"/>High priority</li>
-        </ul>
         </div>
       </div>
       <div className="map-body">
         <div className="map-canvas" ref={canvas}>
           {view === "photo" ? <PhotoMap counts={counts} selected={selected} pick={pick} lang={lang}/> :
-          <svg viewBox={`20 ${-TOP} 960 ${650 * K + TOP + 6}`} role="img" aria-label="Map of Tongmyong University. Buildings with open reports have a pin with the number of reports." preserveAspectRatio="xMidYMid meet">
+          <svg viewBox={`20 ${-TOP} 960 ${650 * K + TOP + 6}`} role="img" aria-label="Map of Tongmyong University. Tap a building to see its reports." preserveAspectRatio="xMidYMid meet">
             <defs>
               <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--map-hill-1)"/><stop offset="1" stopColor="var(--map-hill-2)"/></linearGradient>
               <pattern id="trees" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="5" cy="6" r="3.2" fill="var(--map-tree)"/><circle cx="14" cy="14" r="2.6" fill="var(--map-tree)"/></pattern>
@@ -139,31 +126,18 @@ export default function CampusMap({live, lang, compact = false, standalone = fal
                   <rect x="-1" y={-item.r - 3} width="2" height={item.r + 3} className="map-trunk"/>
                   <circle cy={-item.r - 4} r={item.r} fill={item.pink ? "url(#blossom)" : "url(#crown)"}/>
                 </g>);
-              const n = item.id, b = n ? counts[n] : null;
+              const n = item.id;
               const shapes = item.shapes.map((sh, k) => sh.t === "path" ? <path key={k} d={sh.d} className={sh.c}/> : <polygon key={k} points={sh.p} className={sh.c}/>);
               if (!n) return <g key={item.key} className={`map-building map-static ${item.neighbour ? "neighbour" : ""}`} style={{"--d": `${item.order * 30}ms`}}>{shapes}</g>;
               return (
-                <g key={item.key} className={`map-building ${b ? `has-${tone(b)}` : ""} ${selected === n ? "selected" : ""}`}
+                <g key={item.key} className={`map-building ${selected === n ? "selected" : ""}`}
                   style={{"--d": `${item.order * 30}ms`}} onClick={() => pick(n)}>
                   {shapes}
-                  {!b && <text x={item.label[0]} y={item.label[1] - 3} textAnchor="middle" className="map-number">{n}</text>}
+                  <text x={item.label[0]} y={item.label[1] - 3} textAnchor="middle" className="map-number">{n}</text>
                 </g>
               );
             })}
             {LANDMARKS.map(([en, ko, x, y]) => <text key={en} x={x} y={y * K} className="map-landmark" textAnchor="middle" translate="no">{lang === "ko" ? ko : en}</text>)}
-            {/* pins stand on the roof */}
-            {Object.entries(counts).map(([id, b]) => {
-              const p = ALL[id]; if (!p) return null;
-              const [, , x, y] = p;
-              const top = y * K - roofHeight(id);
-              return (
-                <g key={`pin-${id}`} className={`map-pin ${tone(b)} ${selected === Number(id) ? "selected" : ""}`} transform={`translate(${x} ${top - 2}) scale(${pinScale})`} onClick={() => pick(Number(id))}>
-                  {b.high > 0 && <circle cy="-14" r="16" className="pin-pulse"/>}
-                  <path d="M0 0 L-8 -14 A14 14 0 1 1 8 -14 Z" className="pin-body"/>
-                  <text y="-17" textAnchor="middle" className="pin-count">{b.open}</text>
-                </g>
-              );
-            })}
           </svg>}
           {!live && <p className="map-note">Counts appear when the campus server answers.</p>}
           {live && error && <p className="map-note">The map counts could not be loaded. Try Refresh.</p>}
@@ -189,7 +163,7 @@ export default function CampusMap({live, lang, compact = false, standalone = fal
             : <div className="map-card map-card-list">
                 <h3>{live && data ? (totalMapped ? "Buildings with open reports" : "No open reports on the map") : "Buildings"}</h3>
                 {ranked.length > 0 && <ol className="map-ranking">{ranked.slice(0, compact ? 4 : 8).map(b =>
-                  <li key={b.id}><button type="button" onClick={() => pick(b.id)}><i className={`pin-dot ${tone(b)}`}/><span translate="no">{buildingName(b.id, lang)}</span><b>{b.open}</b></button></li>)}</ol>}
+                  <li key={b.id}><button type="button" onClick={() => pick(b.id)}><span translate="no">{buildingName(b.id, lang)}</span><b>{b.open}</b></button></li>)}</ol>}
                 {data?.other_open > 0 && <p className="muted map-other"><MapPin size={13} aria-hidden="true"/>{`${data.other_open} open ${data.other_open === 1 ? "report" : "reports"} at other places`}</p>}
                 <p className="muted map-hint">Tap a building to see its reports.</p>
               </div>}

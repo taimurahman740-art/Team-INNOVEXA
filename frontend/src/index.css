@@ -802,9 +802,6 @@ body,button,input,select,textarea{font-family:inherit}
 .map-building .roof{fill:var(--map-roof);stroke:none}
 .map-building,.map-place,.map-pin{cursor:pointer}
 .map-building:hover .top,.map-building.selected .top{stroke:var(--iris);stroke-width:2.5}
-.map-building.has-open .roof{fill:#C9D5FF}
-.map-building.has-working .roof{fill:#DCD0FF}
-.map-building.has-hot .roof{fill:#FFC9CB}
 .map-place.selected rect:first-child,.map-place.selected circle:first-child{stroke:var(--iris);stroke-width:3}
 .map-landmark{font-size:13px;font-weight:600;fill:var(--map-label);paint-order:stroke;stroke:var(--map-ground);stroke-width:4px}
 .map-pin .pin-body{fill:var(--pin-open);stroke:#fff;stroke-width:2.5}
@@ -1061,9 +1058,6 @@ body,button,input,select,textarea{font-family:inherit}
 .map-building.neighbour{opacity:.75}
 .map-static{pointer-events:none}
 /* a building with open reports glows in its pin colour */
-.map-building.has-open{filter:drop-shadow(0 0 2px var(--pin-open)) drop-shadow(0 0 5px rgba(42,82,240,.45))}
-.map-building.has-working{filter:drop-shadow(0 0 2px var(--pin-working)) drop-shadow(0 0 5px rgba(124,92,255,.45))}
-.map-building.has-hot{filter:drop-shadow(0 0 2px var(--pin-hot)) drop-shadow(0 0 6px rgba(229,72,77,.5))}
 .map-building.selected{filter:drop-shadow(0 0 2.5px var(--iris)) drop-shadow(0 0 8px rgba(42,82,240,.6))}
 .map-shadow{fill:var(--map-shadow)}
 .map-lot-line{stroke:rgba(255,255,255,.8);stroke-width:1.2}
