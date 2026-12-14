@@ -1176,3 +1176,6 @@ html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto
 .alert-open:focus-visible{outline:2px solid var(--iris);outline-offset:-2px}
 .alert-open > div{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
 .alert-open .alert-go{flex:none;align-self:center;color:var(--text-2)}
+
+/* Staff tab bar on phones: four tabs, no camera */
+@media (max-width:760px){.tabbar.tabbar-staff{grid-template-columns:repeat(4,1fr)}}
