@@ -5,7 +5,7 @@ import unittest
 
 from PIL import Image, ImageDraw, ImageEnhance
 
-from app.duplicates import IMAGE_THRESHOLD, TEXT_THRESHOLD, find_possible_duplicates, image_similarity, image_vector, text_similarities
+from app.duplicates import IMAGE_THRESHOLD, TEXT_THRESHOLD, find_possible_duplicates, image_similarity, image_vector, pack_vector, text_similarities, unpack_vector
 
 DUPLICATE_PAIRS = [
     ("Water leaking from ceiling Water is dripping from the ceiling in the library third floor", "Ceiling leak Water drips from the ceiling near the library stairs on floor 3"),
@@ -58,6 +58,19 @@ class ImageSimilarityTests(unittest.TestCase):
 
     def test_bad_image_is_ignored(self):
         self.assertIsNone(image_vector("data:image/png;base64,not-an-image"))
+
+    def test_stored_fingerprint_matches_like_the_photo(self):
+        # Reports keep a ~430-character fingerprint so checks never re-read photos from the database.
+        a, b, c = image_vector(photo()), image_vector(photo(shift=15, bright=1.1, crop=20)), image_vector(photo(variant=3))
+        packed_a = pack_vector(a)
+        self.assertLess(len(packed_a), 600)
+        self.assertAlmostEqual(image_similarity(unpack_vector(packed_a), b), image_similarity(a, b), delta=0.02)
+        self.assertGreaterEqual(image_similarity(unpack_vector(packed_a), b), IMAGE_THRESHOLD)
+        self.assertLess(image_similarity(unpack_vector(packed_a), c), IMAGE_THRESHOLD)
+        self.assertIsNone(pack_vector(None)); self.assertIsNone(unpack_vector(None))
+        new = report(None, "Photo report", "Photo report.", image_data=None); new["image_vec"] = pack_vector(b)
+        old = report(9, "Exposed wire", "Wire hanging from the ceiling"); old["image_vec"] = packed_a
+        self.assertEqual([m["issue_id"] for m in find_possible_duplicates(new, [old])], [9])
         self.assertIsNone(image_vector(None))
 
 

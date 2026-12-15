@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import secrets
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, JSON, false
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 from .database import Base
 
 
@@ -33,7 +33,11 @@ class Issue(Base):
     location: Mapped[str] = mapped_column(String(180), nullable=False)
     department: Mapped[str | None] = mapped_column(String(80), nullable=True)
     assigned_staff_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
-    image_data: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Photos are large (up to ~2.8 MB of text each) and are NOT loaded with the rest of a report
+    # (deferred). Every byte read from Neon counts against its monthly network-transfer allowance,
+    # so lists, counts, the map and model training never read them. Code that really needs a photo
+    # reads the attribute (one extra query for that one report) or uses undefer().
+    image_data: Mapped[str | None] = mapped_column(Text, nullable=True, deferred=True)
     classification_confidence: Mapped[float | None] = mapped_column(nullable=True)
     risk_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     risk_level: Mapped[str] = mapped_column(String(20), nullable=False, default="Low")
@@ -47,8 +51,11 @@ class Issue(Base):
     # Admins hide test or spam reports from public lists, staff lists and statistics; nothing is deleted.
     is_hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     # Photo of the finished repair, taken by staff when resolving. Shown to the reporter.
-    resolution_image: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolution_image: Mapped[str | None] = mapped_column(Text, nullable=True, deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    # Whether each photo exists, worked out by the database: a true/false travels instead of the photo.
+    has_photo: Mapped[bool] = column_property(image_data.column.is_not(None))
+    has_resolution_image: Mapped[bool] = column_property(resolution_image.column.is_not(None))
 
     @property
     def me_too(self) -> int:
