@@ -92,6 +92,35 @@ def image_vector(image_data: str | None):
         return None
 
 
+def pack_vector(vector) -> str | None:
+    """A photo's feature vector as ~430 characters (int8, base64), kept with the report.
+
+    Later duplicate checks compare these instead of re-reading every photo from the database,
+    which used up Neon's monthly network-transfer allowance."""
+    if vector is None:
+        return None
+    import numpy as np
+    return base64.b64encode(np.clip(np.round(vector * 127), -127, 127).astype(np.int8).tobytes()).decode("ascii")
+
+
+def unpack_vector(packed: str | None):
+    if not packed:
+        return None
+    try:
+        import numpy as np
+        v = np.frombuffer(base64.b64decode(packed), dtype=np.int8).astype(float)
+        return v / (np.linalg.norm(v) or 1.0)
+    except (binascii.Error, ValueError, ImportError):
+        return None
+
+
+def _candidate_vector(candidate: dict):
+    """A stored fingerprint if there is one, else the photo itself (tests and old callers)."""
+    if candidate.get("image_vec"):
+        return unpack_vector(candidate["image_vec"])
+    return image_vector(candidate.get("image_data"))
+
+
 def image_similarity(a, b) -> float | None:
     if a is None or b is None:
         return None
@@ -100,7 +129,7 @@ def image_similarity(a, b) -> float | None:
 
 
 def find_possible_duplicates(new: dict, candidates: list[dict]) -> list[dict]:
-    """new / candidates: {id, title, description, department, building, image_data, status}.
+    """new / candidates: {id, title, description, department, building, image_data or image_vec, status}.
 
     Returns up to MAX_MATCHES matches, best first:
     {issue_id, title, text_score, image_score, score, reasons}.
@@ -113,10 +142,10 @@ def find_possible_duplicates(new: dict, candidates: list[dict]) -> list[dict]:
         return []
     text_scores = text_similarities(f"{new.get('title', '')} {new.get('description', '')}",
                                     [f"{c.get('title', '')} {c.get('description', '')}" for c in pool])
-    new_vec = image_vector(new.get("image_data"))
+    new_vec = unpack_vector(new["image_vec"]) if new.get("image_vec") else image_vector(new.get("image_data"))
     matches = []
     for candidate, text_score in zip(pool, text_scores):
-        image_score = image_similarity(new_vec, image_vector(candidate.get("image_data"))) if new_vec is not None else None
+        image_score = image_similarity(new_vec, _candidate_vector(candidate)) if new_vec is not None else None
         score = 0.6 * text_score + 0.4 * image_score if image_score is not None else text_score
         same_building = bool(new.get("building") and candidate.get("building") and candidate["building"].lower() == new["building"].lower())
         reasons = []

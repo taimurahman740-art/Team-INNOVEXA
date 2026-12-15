@@ -4,7 +4,7 @@ import {cleanup, render, screen, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 
-vi.mock("./api.js", () => ({
+vi.mock("./api.js", () => ({getIssuePhotos: vi.fn().mockResolvedValue({image_data: null, resolution_image: null}), 
   getCampusMap: vi.fn(() => Promise.resolve({buildings: [{id: 10, open: 2, in_progress: 1, high: 1, categories: {Plumbing: 2}}], other_open: 1})),
   sendMeToo: vi.fn(() => Promise.resolve({count: 4, joined: true, priority: "Medium"})),
   getIssueTracking: vi.fn(),

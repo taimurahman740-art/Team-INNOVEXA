@@ -2,6 +2,7 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import {AlertTriangle, Camera, RotateCcw, Trash2, ChevronRight, Copy, Clock3, Image as ImageIcon, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, LogOut, MapPin, RefreshCw, Search, ShieldCheck, Siren, UserPlus, Users, X} from "lucide-react";
 import AdminInsights from "./AdminInsights.jsx";
 import {prepareImage} from "./imageResize.js";
+import {getIssuePhotos} from "./api.js";
 import {useStaffSession} from "./staffSession.js";
 import {AiTag, CategoryTag, ConfirmDialog, EmptyState, Metric, PriorityBadge, SeverityBadge, SkeletonRows, StatusBadge} from "./components.jsx";
 import {CATEGORIES, DEPARTMENT_BY_CATEGORY, DEPARTMENTS, buildingOf, categoryName, displayStatus, dueText, overdueOf, targetMap, formatDate, formatDateTime, formatDuration, isOpen, priorityRank, responseTimes, severityOf, timeAgo} from "./ui.js";
@@ -101,7 +102,7 @@ function DeleteReportButton({issue, s, compact = false}) {
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   if (s.user?.role !== "admin") return null;
-  const photos = (issue.image_data ? 1 : 0) + (issue.resolution_image ? 1 : 0);
+  const photos = (issue.has_photo ? 1 : 0) + (issue.has_resolution_image ? 1 : 0);
   return <>
     <button type="button" className={`btn btn-ghost btn-sm btn-delete ${compact ? "" : "delete-report"}`} onClick={() => setAsk(true)} aria-label={`Delete report #${issue.id}`}>
       <Trash2 size={14} aria-hidden="true"/>{compact ? "Delete" : "Delete this report"}
@@ -204,6 +205,15 @@ function RepairPhoto({value, onChange}) {
 function TaskDrawer({issue, s, onClose, onResolve}) {
   const user = s.user;
   useEffect(() => { s.loadHistory(issue.id); }, [issue.id]);
+  // Photos are fetched only for the report being looked at (lists carry has_photo flags, not photos).
+  const [photos, setPhotos] = useState(null);
+  useEffect(() => {
+    setPhotos(null);
+    if (!issue.has_photo && !issue.has_resolution_image) return undefined;
+    let cancelled = false;
+    getIssuePhotos(issue.id, s.token).then(p => { if (!cancelled) setPhotos(p); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [issue.id, issue.has_photo, issue.has_resolution_image]);
   useEffect(() => { const k = e => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const rows = s.history[issue.id];
   const times = rows ? responseTimes(issue.created_at, rows) : null;
@@ -220,7 +230,7 @@ function TaskDrawer({issue, s, onClose, onResolve}) {
           <RotateCcw size={16} aria-hidden="true"/>
           <div><strong>Reopened by the reporter</strong><span>They say it is still broken.</span><small>{timeAgo(lastFeedback(issue).at)}</small>{lastFeedback(issue).note && <q>{lastFeedback(issue).note}</q>}</div>
         </div>}
-        {issue.image_data ? <img className="drawer-photo" src={issue.image_data} alt="Report attachment"/> : <div className="no-photo"><ImageIcon size={18} aria-hidden="true"/>No photo attached</div>}
+        {issue.has_photo ? (photos?.image_data ? <img className="drawer-photo" src={photos.image_data} alt="Report attachment"/> : <div className="drawer-photo photo-loading" aria-label="Loading photo"/>) : <div className="no-photo"><ImageIcon size={18} aria-hidden="true"/>No photo attached</div>}
         <dl className="detail-grid">
           <div><dt>Location</dt><dd>{issue.location}</dd></div>
           <div><dt>Building</dt><dd>{buildingOf(issue)}</dd></div>
@@ -236,7 +246,7 @@ function TaskDrawer({issue, s, onClose, onResolve}) {
         <h3 className="section-title">Description</h3>
         <p className="prose">{issue.description}</p>
         {issue.resolution_note && <><h3 className="section-title">Resolution note</h3><p className="prose">{issue.resolution_note}</p></>}
-        {issue.resolution_image && <><h3 className="section-title">Repair photo</h3><img className="drawer-photo" src={issue.resolution_image} alt="Photo of the finished repair"/></>}
+        {issue.has_resolution_image && <><h3 className="section-title">Repair photo</h3>{photos?.resolution_image ? <img className="drawer-photo" src={photos.resolution_image} alt="Photo of the finished repair"/> : <div className="drawer-photo photo-loading" aria-label="Loading photo"/>}</>}
         {issue.me_too > 0 && <p className="me-too-line">{issue.me_too === 1 ? "1 other person also reported seeing this." : `${issue.me_too} other people also reported seeing this.`}</p>}
         <h3 className="section-title">Safety triage</h3>
         <p className="muted">Severity score {issue.risk_score ?? 0} of 10, from safety keywords{ai?.image?.hazard ? " and the photo" : ""}.</p>

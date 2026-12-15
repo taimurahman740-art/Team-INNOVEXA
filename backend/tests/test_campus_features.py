@@ -100,13 +100,16 @@ class CampusFeatureApiTests(unittest.TestCase):
 
     def test_repair_photo_and_parcel_tracking(self):
         token = self.admin_token(); issue = self.report(image_data=PNG)
-        tracked = self.client.get("/issues/track/" + issue["tracking_code"]).json()
+        tracked = self.client.get("/issues/track/" + issue["tracking_code"] + "?photos=true").json()
         self.assertEqual(tracked["photo"], PNG); self.assertIsNone(tracked["resolution_image"]); self.assertFalse(tracked["assigned"])
+        # background status checks get no photos, only whether there is one
+        quick = self.client.get("/issues/track/" + issue["tracking_code"]).json()
+        self.assertIsNone(quick["photo"]); self.assertTrue(quick["has_photo"])
         bad = self.client.patch(f"/issues/{issue['id']}/status", headers={"Authorization": "Bearer " + token}, json={"status": "Resolved", "resolution_image": "data:image/png;base64,AAAA"})
         self.assertEqual(bad.status_code, 422)
         ok = self.client.patch(f"/issues/{issue['id']}/status", headers={"Authorization": "Bearer " + token}, json={"status": "Resolved", "resolution_image": PNG})
         self.assertEqual(ok.status_code, 200, ok.text)
-        after = self.client.get("/issues/track/" + issue["tracking_code"]).json()
+        after = self.client.get("/issues/track/" + issue["tracking_code"] + "?photos=true").json()
         self.assertEqual(after["resolution_image"], PNG); self.assertIsNone(after["expected_hours"])
         self.assertEqual(self.client.post(f"/issues/{issue['id']}/me-too", json={"device_id": "device-aaaaaaaa"}).status_code, 409)
 
@@ -188,3 +191,54 @@ class DeleteReportApiTests(CampusFeatureApiTests):
         staff = self.client.post("/issues/staff/login", json={"email": "tech@campus.test", "password": "secure-staff-password"}).json()["access_token"]
         self.assertEqual(self.client.delete(f"/issues/{issue['id']}", headers={"Authorization": "Bearer " + staff}).status_code, 403)
         self.assertEqual(self.client.get("/issues/track/" + issue["tracking_code"]).status_code, 200)
+
+
+class PhotoTransferTests(CampusFeatureApiTests):
+    """Photos are read from the database only when someone opens them (Neon counts every byte read)."""
+
+    def queries_during(self, fn):
+        from sqlalchemy import event
+        seen = []
+        listener = lambda conn, cursor, statement, params, context, many: seen.append(statement)
+        event.listen(self.engine, "before_cursor_execute", listener)
+        try:
+            fn()
+        finally:
+            event.remove(self.engine, "before_cursor_execute", listener)
+        return seen
+
+    def loads_photo(self, statements):
+        return [q for q in statements if "issues.image_data AS" in q or "issues.resolution_image AS" in q]
+
+    def test_lists_counts_and_map_never_read_photos(self):
+        token = self.admin_token(); h = {"Authorization": "Bearer " + token}
+        for k in range(3):
+            self.report(title=f"Photo report {k}", image_data=PNG)
+        def browse():
+            for url in ("/issues", "/issues/staff", "/issues/campus-map", "/issues/resolved"):
+                self.assertEqual(self.client.get(url, headers=h).status_code, 200, url)
+        self.assertEqual(self.loads_photo(self.queries_during(browse)), [])
+        staff = self.client.get("/issues/staff", headers=h).json()
+        self.assertTrue(all(i["has_photo"] for i in staff)); self.assertTrue(all("image_data" not in i for i in staff))
+
+    def test_photos_endpoint_returns_one_reports_photos(self):
+        token = self.admin_token(); h = {"Authorization": "Bearer " + token}
+        issue = self.report(image_data=PNG)
+        r = self.client.get(f"/issues/{issue['id']}/photos", headers=h)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"image_data": PNG, "resolution_image": None})
+        self.assertIn(self.client.get(f"/issues/{issue['id']}/photos").status_code, (401, 403))
+        self.assertEqual(self.client.get("/issues/999999/photos", headers=h).status_code, 404)
+
+    def test_new_report_keeps_a_photo_fingerprint_for_duplicate_checks(self):
+        import io
+        from PIL import Image
+        buf = io.BytesIO(); Image.new("RGB", (40, 40), (30, 120, 200)).save(buf, "PNG")
+        real = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+        first = self.report(title="Water on floor", description="Water pooling near the stairs", image_data=real)
+        token = self.admin_token(); h = {"Authorization": "Bearer " + token}
+        staff = {i["id"]: i for i in self.client.get("/issues/staff", headers=h).json()}
+        self.assertTrue(staff[first["id"]]["ai_analysis"].get("image_vec"))
+        # the duplicate check for a second report reads no stored photos
+        statements = self.queries_during(lambda: self.report(title="Water on floor", description="Water pooling near the stairs", image_data=real))
+        self.assertEqual(self.loads_photo(statements), [])

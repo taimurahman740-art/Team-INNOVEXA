@@ -190,7 +190,9 @@ class IssueRead(BaseModel):
     location: str
     department: str | None = None
     assigned_staff_id: int | None = None
-    image_data: str | None = None
+    # Photos are not sent in lists (they are large); staff fetch them with GET /issues/{id}/photos.
+    has_photo: bool = False
+    has_resolution_image: bool = False
     classification_confidence: float | None = None
     risk_score: int = 0
     risk_level: str = "Low"
@@ -202,6 +204,10 @@ class IssueRead(BaseModel):
     ai_analysis: dict | None = None
     is_hidden: bool = False
     created_at: datetime
+class IssuePhotosRead(BaseModel):
+    """The two photos of one report, fetched only when staff open it."""
+    image_data: str | None = None
+    resolution_image: str | None = None
 class IssuePublicRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -241,6 +247,8 @@ class IssueTrackingRead(BaseModel):
     expected_basis: str | None = None
     photo: str | None = None
     resolution_image: str | None = None
+    has_photo: bool = False
+    has_resolution_image: bool = False
     # The reporter's latest answer to "Is it really fixed?": {"result": "fixed"|"broken", "at": ...}. No note here.
     fix_feedback: dict | None = None
 

@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import Staff from "./Staff.jsx";
 import * as api from "./api.js";
 
-vi.mock("./api.js",()=>({
+vi.mock("./api.js",()=>({getIssuePhotos: vi.fn().mockResolvedValue({image_data: null, resolution_image: null}), 
   getStaffSetupStatus:vi.fn(),loginStaff:vi.fn(),bootstrapStaffAdmin:vi.fn(),
   getStaffIssues:vi.fn(),getStaffUsers:vi.fn(),createStaffUser:vi.fn(),
   assignIssue:vi.fn(),getIssueHistory:vi.fn(),rerouteIssue:vi.fn(),getHiddenIssues:vi.fn(()=>Promise.resolve([])),setIssueHidden:vi.fn(),

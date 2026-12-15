@@ -50,7 +50,10 @@ export const API_BASE = BASE;
 export const getIssues = () => request("/issues");
 export const postIssue = (issue) => request("/issues", {method:"POST",body:JSON.stringify(issue)});
 export const classifyImage = (image_data) => request("/issues/image-classification", {method:"POST",body:JSON.stringify({image_data})});
-export const getIssueTracking = (code) => request(`/issues/track/${encodeURIComponent(code)}`);
+// Photos only when asked (the tracking page). Background status checks leave them out:
+// every photo read from the database counts against its monthly transfer allowance.
+export const getIssueTracking = (code, {photos = false} = {}) => request(`/issues/track/${encodeURIComponent(code)}${photos ? "?photos=true" : ""}`);
+export const getIssuePhotos = (id, token) => request(`/issues/${id}/photos`, {token});
 export const sendFixFeedback = (code, fixed, note) => request(`/issues/track/${encodeURIComponent(code)}/feedback`, {method:"POST", body:JSON.stringify({fixed, ...(note ? {note} : {})})});
 export const getStaffSetupStatus = () => request("/issues/staff/setup-status");
 export const bootstrapStaffAdmin = (account) => request("/issues/staff/bootstrap",{method:"POST",body:JSON.stringify(account)});

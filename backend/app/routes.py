@@ -13,7 +13,7 @@ from .auth import TOKEN_LIFETIME_SECONDS, create_access_token, get_current_staff
 from .database import get_db
 from .models import Escalation, Issue, IssueStatusHistory, ResponseTarget, StaffUser
 from .schemas import (
-    IssueCreate, ImageClassificationRequest, IssueRead, IssuePublicRead,
+    IssueCreate, ImageClassificationRequest, IssueRead, IssuePhotosRead, IssuePublicRead,
     IssueStatusUpdate, IssueStatusHistoryRead, IssueTrackingRead, MeTooRequest, MeTooRead, FixFeedbackRequest, FixFeedbackRead, CampusMapRead,
     IssueAssignmentUpdate, IssueCategoryUpdate, IssueVisibilityUpdate, DuplicateReview, PriorityConfirm, StaffLogin, StaffBootstrap, StaffUserCreate,
     StaffUserRead, StaffTokenRead, StaffSetupStatus,
@@ -21,7 +21,7 @@ from .schemas import (
 )
 from .image_recognition import analyse_photo
 from .priority_model import get_model, predict_priority, retrain
-from .duplicates import OPEN_STATUSES, find_possible_duplicates
+from .duplicates import OPEN_STATUSES, find_possible_duplicates, image_vector, pack_vector
 from .analytics import response_time_stats
 from .escalation import run_check
 from .campus import campus_summary
@@ -125,7 +125,10 @@ def list_issues(search: str | None = Query(default=None, max_length=180), db: Se
 
 
 @router.get("/track/{tracking_code}", response_model=IssueTrackingRead)
-def track_issue(tracking_code: str, db: Session = Depends(get_db)):
+def track_issue(tracking_code: str, photos: bool = False, db: Session = Depends(get_db)):
+    """Status for the reporter. Photos only with ?photos=true (the tracking page); the app's
+    background status checks leave them out, because every photo read from Neon counts
+    against its monthly network-transfer allowance."""
     code = tracking_code.strip().upper()
     issue = db.scalar(select(Issue).where(Issue.tracking_code == code))
     if issue is None:
@@ -140,7 +143,9 @@ def track_issue(tracking_code: str, db: Session = Depends(get_db)):
     return {"tracking_code":issue.tracking_code,"title":issue.title,"category":issue.category,"priority":issue.priority,"status":issue.status,"department":issue.department,"created_at":issue.created_at,"history":history,
             "assigned":issue.assigned_staff_id is not None,"me_too":issue.me_too,"expected_hours":expected_hours,"expected_basis":basis,
             # The reporter holds the tracking code, so they may see their own photo and the repair photo.
-            "photo":issue.image_data,"resolution_image":issue.resolution_image if issue.status in ("Resolved", "Closed") else None,
+            "photo":issue.image_data if photos else None,
+            "resolution_image":issue.resolution_image if photos and issue.status in ("Resolved", "Closed") else None,
+            "has_photo":issue.has_photo,"has_resolution_image":bool(issue.has_resolution_image and issue.status in ("Resolved", "Closed")),
             "fix_feedback":({k: v for k, v in issue.fix_feedback[-1].items() if k != "note"} if issue.fix_feedback else None)}
 
 
@@ -265,7 +270,7 @@ def delete_issue(issue_id: int, admin: StaffUser = Depends(require_admin), db: S
     issue = db.get(Issue, issue_id)
     if issue is None:
         raise HTTPException(status_code=404, detail="Issue not found")
-    freed = len(issue.image_data or "") + len(issue.resolution_image or "")
+    freed = db.scalar(select(func.coalesce(func.length(Issue.image_data), 0) + func.coalesce(func.length(Issue.resolution_image), 0)).where(Issue.id == issue_id)) or 0
     db.execute(delete(Escalation).where(Escalation.issue_id == issue_id))
     db.execute(delete(IssueStatusHistory).where(IssueStatusHistory.issue_id == issue_id))
     db.delete(issue)
@@ -392,6 +397,17 @@ def analytics_response_times(admin: StaffUser = Depends(require_admin), db: Sess
     return response_time_stats(issues, history)
 
 
+@router.get("/{issue_id}/photos", response_model=IssuePhotosRead)
+def get_issue_photos(issue_id: int, user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
+    """One report's photos, for its details panel. Lists never include photos (they are large)."""
+    issue = db.get(Issue, issue_id)
+    if issue is None:
+        raise HTTPException(status_code=404, detail="Issue not found")
+    if not _can_work(issue, user):
+        raise HTTPException(status_code=403, detail="This report is outside your assigned work.")
+    return {"image_data": issue.image_data, "resolution_image": issue.resolution_image}
+
+
 @router.get("/{issue_id}/history", response_model=list[IssueStatusHistoryRead])
 def get_issue_history(issue_id: int, user: StaffUser = Depends(get_current_staff), db: Session = Depends(get_db)):
     issue = db.get(Issue, issue_id)
@@ -443,7 +459,11 @@ def create_issue(payload: IssueCreate, db: Session = Depends(get_db)):
         **fusion,
     }
     department = suggest_department(category)
-    ai_analysis["duplicates"] = _duplicate_check(db, {"title": title, "description": description, "department": department, "building": (payload.building or "").strip() or None, "image_data": payload.image_data})
+    # The photo's small fingerprint is kept with the report, so later duplicate checks never re-read photos.
+    image_vec = pack_vector(image_vector(payload.image_data)) if payload.image_data else None
+    if image_vec:
+        ai_analysis["image_vec"] = image_vec
+    ai_analysis["duplicates"] = _duplicate_check(db, {"title": title, "description": description, "department": department, "building": (payload.building or "").strip() or None, "image_vec": image_vec})
     if analysis:
         ai_analysis["image"] = {k: analysis.get(k) for k in ("category", "score", "category_scores", "hazard", "other_hazards", "model")}
     issue = Issue(title=title, description=description, location=payload.location.strip(), building=(payload.building or "").strip() or None, equipment=(payload.equipment or "").strip() or None, category=category, priority=final_priority, status="Submitted", department=department, image_data=payload.image_data, classification_confidence=round(confidence, 4), risk_score=risk_score, risk_level=risk_level, risk_reasons=risk_reasons, ai_analysis=ai_analysis)
@@ -459,7 +479,8 @@ def _duplicate_check(db: Session, new: dict) -> dict:
     """Flag similar open reports for staff review. Never blocks or rejects the new report."""
     try:
         recent = db.scalars(select(Issue).where(Issue.status.in_(OPEN_STATUSES), Issue.is_hidden.is_(False)).order_by(Issue.created_at.desc()).limit(50)).all()
-        candidates = [{"id": i.id, "title": i.title, "description": i.description, "department": i.department, "building": i.building, "image_data": i.image_data, "status": i.status} for i in recent]
+        # Stored fingerprints only: reading 50 photos here for every new report used up Neon's transfer allowance.
+        candidates = [{"id": i.id, "title": i.title, "description": i.description, "department": i.department, "building": i.building, "image_vec": (i.ai_analysis or {}).get("image_vec"), "status": i.status} for i in recent]
         return {"method": "tfidf_text_cosine+image_feature_cosine", "matches": find_possible_duplicates(new, candidates), "review": None}
     except Exception as exc:  # the check is advisory; a failure must not lose the report
         return {"method": "unavailable", "matches": [], "review": None, "error": type(exc).__name__}

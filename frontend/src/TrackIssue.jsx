@@ -123,7 +123,7 @@ export default function TrackIssue({initialCode = ""}) {
     const normalized = value.trim().toUpperCase();
     if (!normalized) { setError("Enter the tracking code you received after submitting your report."); setResult(null); return; }
     setBusy(true); setError(""); setResult(null);
-    try { setResult(await getIssueTracking(normalized)); }
+    try { setResult(await getIssueTracking(normalized, {photos: true})); }
     catch (err) { setError(err.message || "Could not find this report. Check the tracking code and try again."); }
     finally { setBusy(false); }
   }
@@ -156,7 +156,7 @@ export default function TrackIssue({initialCode = ""}) {
           <StatusBadge status={result.status}/>
         </div>
         <Progress r={result}/>
-        <FixFeedback r={result} onAnswered={() => getIssueTracking(result.tracking_code).then(setResult).catch(() => {})}/>
+        <FixFeedback r={result} onAnswered={() => getIssueTracking(result.tracking_code, {photos: true}).then(setResult).catch(() => {})}/>
         {eta && <div className={`eta ${eta.late ? "eta-late" : ""}`}>
           <strong>{eta.late ? "Taking longer than usual" : `Usually fixed in about ${eta.hours} h`}</strong>
           <span>{eta.late ? `Similar reports were usually fixed in about ${eta.hours} h. Staff can see it is still open.` : `Expected around ${formatDateTime(eta.due)}`}</span>

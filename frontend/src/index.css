@@ -1200,3 +1200,7 @@ html[lang="vi"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto
 
 /* Report details: Delete this report (admins) */
 .btn.delete-report{margin-top:4px;padding-left:0}
+/* Report photo placeholder while it loads (photos are fetched per report) */
+.drawer-photo.photo-loading{aspect-ratio:4/3;background:linear-gradient(90deg,rgba(127,127,127,.08),rgba(127,127,127,.16),rgba(127,127,127,.08));background-size:200% 100%;animation:photo-shimmer 1.2s linear infinite;border-radius:var(--r)}
+@keyframes photo-shimmer{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.drawer-photo.photo-loading{animation:none}}
